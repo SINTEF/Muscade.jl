@@ -1,14 +1,29 @@
 # Benchmarking performance of Muscade, including problems of realistic size
 # Store computational time for future reference, and generate flame graphs
+
 using BenchmarkTools
 using Profile,ProfileSVG
-include("BenchmarkHistory.jl")
+using LinearAlgebra
+using Dates
+
+function newEntryInBenchmarkHistory(modelID,runDuration)
+    commit_hash         = readchomp(`git -C $(@__DIR__) rev-parse HEAD`)
+    username            = get(ENV, "USER", get(ENV, "USERNAME", "unknown"))
+    pc_id               = gethostname()
+    machine             = Sys.MACHINE
+    nBLASthreads        = BLAS.get_num_threads()
+    benchmark_datetime  = Dates.now()
+    julia_version       = VERSION
+    open(joinpath(@__DIR__, "BenchmarkHistory.txt"), "a") do file
+        println(file, "$modelID $commit_hash $julia_version $username $pc_id $machine $nBLASthreads $benchmark_datetime $runDuration")
+    end
+end
 
 println("Running benchmark tests, ensure that your computer is in performance mode.")
 
 # Automatic differentiation of the 3D Euler beam
-include("DifferentiatedEulerBeam.jl")
+include("BenchmarkDifferentiatedEulerBeam.jl")
 # Perform the dynamic analysis of a steel catenary riser (SCR), using both beam and bar elements, contact elements, and constraints for top motions.
-include("SweepXBeamBar.jl")
+include("BenchmarkSweepXBeamBar.jl")
 # Perform the inverse analysis of a vibrating tuning fork.
-include("SweepXADirectXUABeam.jl")
+include("BenchmarkSweepXADirectXUABeam.jl")
