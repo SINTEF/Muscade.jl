@@ -11,7 +11,7 @@ include("CommonProperties.jl")
 include("BenchmarkHistory.jl")
 
 # Create Muscade beam element model
-BeamModel   = Model(:CatenaryRiserBeam);
+BeamModel   = Model(:Beam);
 topNode     = addnode!(BeamModel,[0,0,0])
 x1_mat      = BeamCrossSection(EA=x1_EA, EI₂=x1_EI₂, EI₃=x1_EI₃, GJ=x1_GJ, μ=x1_μ, ι₁=x1_ι₁, w=x1_w, g̃=ramping_gravityField, Ca₂=x1_Ca₂, Cq₂=x1_Cq₂, Ca₃=x1_Ca₃, Cq₃=x1_Cq₃)
 x2_mat      = BeamCrossSection(EA=x2_EA, EI₂=x2_EI₂, EI₃=x2_EI₃, GJ=x2_GJ, μ=x2_μ, ι₁=x2_ι₁, w=x2_w, g̃=ramping_gravityField, Ca₂=x2_Ca₂, Cq₂=x2_Cq₂, Ca₃=x2_Ca₃, Cq₃=x2_Cq₃)
@@ -24,7 +24,7 @@ addelement!(BeamModel,DofConstraint,[nodeList[3][end]]; λclass=:X, xinod=(1,),x
 
 
 # Create Muscade bar element model
-BarModel    = Model(:CatenaryRiserBar);
+BarModel    = Model(:Bar);
 topNode     = addnode!(BarModel,[0,0,0])
 x1_mat      = AxisymmetricBarCrossSection(EA=x1_EA, μ=x1_μ, w=x1_w, g̃=ramping_gravityField, Caₙ=x1_Ca₂, Cqₙ=x1_Cq₂)
 x2_mat      = AxisymmetricBarCrossSection(EA=x2_EA, μ=x2_μ, w=x2_w, g̃=ramping_gravityField, Caₙ=x2_Ca₂, Cqₙ=x2_Cq₂)
@@ -43,7 +43,8 @@ dynamicLoadSteps= (0.1:0.3:100)*1.0
 for model ∈ [BarModel BeamModel]
 local initialstate = initialize!(model);
 
-println(model.ID)
+local benchmarkID = "SweepX"*string(model.ID)*"Catenary"
+println(benchmarkID)
 println("   Static analysis")
 local staticStates        = solve(SweepX{0};initialstate,time=staticLoadSteps,verbose=false);
 
@@ -52,10 +53,10 @@ solve(SweepX{2}; initialstate=staticStates[nStaticLoadSteps], time=dynamicLoadSt
 
 println("   Second run to assess computational time")
 local benchmark_seconds   = @belapsed solve(SweepX{2}; initialstate=$staticStates[nStaticLoadSteps], time=$dynamicLoadSteps, verbose=false);
-newEntryInBenchmarkHistory(model.ID,benchmark_seconds)
+newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
 
 println("   Third run for detailed profiling")
 Profile.clear()
 @profile solve(SweepX{2}; initialstate=staticStates[nStaticLoadSteps], time=dynamicLoadSteps, verbose=false);
-ProfileSVG.save("Profile_$(model.ID).svg",width=1800, maxdepth=100, maxframes=100000)
+ProfileSVG.save("Profile_$(benchmarkID).svg",width=1800, maxdepth=100, maxframes=100000)
 end
