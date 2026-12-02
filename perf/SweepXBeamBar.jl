@@ -1,14 +1,6 @@
-# Benchmarking performance of Muscade analyses on a real problems
-# Perform the dynamic analysis of a steel catenary riser (SCR), using both beam and bar elements, contact elements, and constraints for top motions.
-# Store computational time for future reference, and generate flame graphs
-
-
 using Muscade, StaticArrays, Muscade.Toolbox, Interpolations, CSV, DataFrames
-using BenchmarkTools, Dates
-using Profile,ProfileSVG
 
 include("CommonProperties.jl")
-include("BenchmarkHistory.jl")
 
 # Create Muscade beam element model
 BeamModel   = Model(:Beam);
