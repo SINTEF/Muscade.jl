@@ -95,9 +95,9 @@ OX,OU                 = 2,0
 ## EigXU analysis
 # Δω                = 2^-6 
 # p                 = 11
-Δω                = 16^-6 
+Δω                = 16^-1 
 p                 = 8
-nmod              = 5
+nmod              = 10
 
 
 
@@ -114,6 +114,15 @@ nmod              = 5
 # # acced = accumulate_by_source(flat; tmin = 1., by=inclusive) # by method (buggy - repeats methods)
 
 
+# eigincX          = solve(EigX{ℝ};linearisationstate=initialstate,nmod=15)
+
+# using GLMakie
+# fig = Figure(size=(2100/2,2970/2))
+# for imod ∈ 1:10
+# state           = increment(initialstate,eigincX,[imod],[1])
+# draw!(Axis3(fig[div(imod+1,2),2-rem(imod,2)]),state)
+# end 
+# display(fig)
 
 eigincXU          = solve(EigXU{OX,OU};Δω, p, nmod,linearisationstate=initialstate,verbose=true,verbosity=1,tol=1e-20,σₓᵤ)
 
