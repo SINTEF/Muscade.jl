@@ -44,6 +44,7 @@ eleid   = addelement!(model, EulerBeam3D, mesh; mat)
 initialstate    = initialize!(model; time=-0.001);
 println("Solving direct problem...")
 state           = solve(SweepX{2};initialstate,time=timed,verbose=false);
+maxNegativeDisp = abs(minimum(getdof(state,field=:t2)))
 field           = beamfield(state, model, nodid, eleid)          
 
 # Draw
@@ -74,7 +75,7 @@ xlims!(axKappa, [0 L]); ylims!(axKappa,[-.1,.1])
 
 record(figure, "DirectSimulation.mp4", 1:length(timed); framerate=30) do to_draw
     t = timed[to_draw]                                    
-    time_txt[] = @sprintf "t = %4.3f" t
+    time_txt[] = @sprintf("t = %4.3f",t)
     load_pts[] = [Point3f(model.nod[inod].coord[1], NodalImpulse(t, inod)/F, 0.0) for inod in 1:nnodd]
     pos_obs[] = [field(s, t)[1][2] for s in sgrid]      
     acc_obs[] = [field(s, t)[2][2]/9.81 for s in sgrid] 
@@ -82,21 +83,21 @@ record(figure, "DirectSimulation.mp4", 1:length(timed); framerate=30) do to_draw
 end
 
 ## Inverse model
-Δt      = 0.002          
+Δt      = 0.003          
 p       = 7
 time    = 0.:Δt:(2^p-1)*Δt
-nel     = 40
+nel     = 60
 nnod    = nel+1
-σκ = 1e-6; elementsWithStrainGauges     = [];         
-σx = 1e-4; nodesWithPositionMeasurements= 2:nnod-1;        
+σκ = 1e-4; elementsWithStrainGauges     = 5:3:nnod-1;         
+σx = 1e-3; nodesWithPositionMeasurements= 2:20:nnod-1;        
 σa = 1e-6; nodesWithAccelerometers      = [];                 
 
 model_inv   = Model(:InverseModel)
 nodid       = addnode!(model_inv, hcat((0:L/(nnod-1):L),zeros(Float64,nnod,2)))
 mesh        = hcat(nodid[1:nnod-1],nodid[2:nnod])
-[addelement!(model_inv,Hold,[nodid[1]];     field)          for field∈[:t1,:t2,:t3,:r1]];   # Support at one end
-[addelement!(model_inv,Hold,[nodid[nnod]];  field)          for field∈[:t1, :t2,:t3,:r1]];  # Support at the other end
-[addelement!(model_inv,Hold,[nodid[i]];     field=:t3)      for i in 2:(nnod-1)]      # Planar motions
+[addelement!(model_inv,Hold,[nodid[1]];     field)          for field∈[:t1,:t2,:t3,:r1]];
+[addelement!(model_inv,Hold,[nodid[nnod]];  field)          for field∈[:t1,:t2,:t3,:r1]];
+[addelement!(model_inv,Hold,[nodid[i]];     field=:t3)      for i in 2:(nnod-1)] 
 
 # Cost functions related to measurements
 req = @request κ;
@@ -105,86 +106,63 @@ req = @request κ;
 @functor with(σa) costAcc(x, t, meas)       = 1/2 * (meas(t)-x)^2                   /σa^2
 for iel ∈ 1:nel
     if iel ∈ elementsWithStrainGauges
-        println("Adding a strain gauge at element $iel")
-        κ_int_here = t->field(L*((iel-1/2)/(nel)),t)[3][2]
+        s = L*((iel-1/2)/(nel))
+        println("Adding a curvature measurement at element $iel, abscissa $s")
+        κ_int_here = t->field(s,t)[3][2]
         addelement!(model_inv,ElementCostAndConstraint,mesh[iel,:]; TargetElement=EulerBeam3D, elementkwargs=(mat=mat,), req=req, cost=costκ, costargs=(κ_int_here,))
     else
         addelement!(model_inv, EulerBeam3D, mesh[iel,:];mat=mat)
     end
 end
 for inod ∈ 1:nnod
+    s = (inod-1)/(nnod-1)*L
     if inod ∈ nodesWithPositionMeasurements
-        println("Adding a position measurement at node $inod")
-        disp_int_here = t->field((inod-1)/(nnod-1)*L, t)[1][2]
-        addelement!(model_inv,SingleDofCost,   [nodid[inod]]; class=:X,    field=:t2,    cost= costPos, costargs= (meas = disp_int_here,), derivative=0)
+        println("Adding a position measurement at node $inod, abscissa $s")
+        disp_int_here = t->field(s, t)[1][2]
+        addelement!(model_inv,SingleDofCost, [nodid[inod]]; class=:X, field=:t2, cost= costPos, costargs=(meas = disp_int_here,), derivative=0)
     end
     if inod ∈ nodesWithAccelerometers
-        println("Adding an accelerometer at node $inod")
-        acc_int_here = t->field((inod-1)/(nnod-1)*L, t)[2][2]
-        addelement!(model_inv,SingleDofCost,   [nodid[inod]]; class=:X,    field=:t2,    cost= costAcc, costargs= (meas = acc_int_here,), derivative=2)
+        println("Adding an accelerometer at node $inod, abscissa $s")
+        acc_int_here = t->field(s, t)[2][2]
+        addelement!(model_inv,SingleDofCost, [nodid[inod]]; class=:X, field=:t2, cost= costAcc, costargs=(meas = acc_int_here,), derivative=2)
     end
 end
 
 # Regularisation of external forces
-@functor with() costU(u, t)             = 1/2 * (u)^2/(F)^2
-[addelement!(model_inv,SingleUdof,      [nodid[inod]]; Xfield=:t2,  Ufield=:t2,   cost=costU )  for inod in 1:nnod];
+@functor with() costU(u, t) = 1/2 * u^2/(.1*F)^2
+[addelement!(model_inv,SingleUdof, [nodid[inod]]; Xfield=:t2, Ufield=:t2, cost=costU)  for inod in 2:nnod-1];
 
 initialstate_inv    = initialize!(model_inv;time=0.)
-stateXUA         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[time],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf);
+stateXUA         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[time],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20);
 # stateXUA         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.);
 
-##
+## Compare direct vs inverse solutions at a few time snapshots
+# When it will be possible to extract results from ElementCostAndConstraint, use field(⋅,⋅) for both direct and inverse solution. 
+sgrid   = range(0, L, length=200)     
+s_inv   = range(0, L, length=nnod)    
+snapshots = 1:length(time)÷15:length(time)
+U_t_inv = getdof(stateXUA[1],field=:t2,class=:U)*nnod/nnodd
 
-# # Compare direct vs inverse solutions at a few time snapshots:
-# sgrid   = range(0, L, length=200)     # sampling for the direct solution, via field()
-# s_inv   = range(0, L, length=nnod)    # node positions of the inverse mesh
-# snapshots = [1, 20, 40, 60, 80, length(time)]
-
-# fig = Figure(size = (1500, 500))
-# for (axId, idx) in enumerate(snapshots)
-#     t = time[idx]
-
-#     # --- displacement: direct (field, smooth) vs inverse (nodal getdof) ---
-#     axU = Axis(fig[1, axId]; title = @sprintf("t = %.3f s", t), ylabel = axId==1 ? "u₂ [m]" : "")
-#     lines!(axU, sgrid, [field(s, t)[1][2] for s in sgrid]; color=:black, label="direct")
-#     y_inv = getdof(stateXUA[1][idx]; field=:t2, nodID=nodid)     # (nnod,) vector at the inverse nodes
-#     lines!(axU, s_inv, y_inv; color=:red, linestyle=:dash, label="inverse")
-#     xlims!(axU, [0 L])
-
-#     # --- load: estimated (U-dofs of inverse) vs applied (NodalImpulse) ---
-#     axF = Axis(fig[2, axId]; xlabel = axId==1 ? "node" : "", ylabel = axId==1 ? "F [N]" : "")
-#     lines!(axF, 1:nnod, U_t_inv[idx];               color=:red,  label="estimated")
-#     lines!(axF, 1:nnod, NodalImpulse.(t, 1:nnodd);   color=:black, linestyle=:dash, label="applied")
-#     xlims!(axF, [1 nnod]); ylims!(axF, [F, 0])
-
-#     hidedecorations!(axU; label=false); hidespines!(axU)
-#     hidedecorations!(axF; label=false); hidespines!(axF)
-#     axId == 1 && axislegend(axU; position=:lt)
-#     axId == 1 && axislegend(axF; position=:lb)
-# end
-# display(fig)
-
-
-# # y_inv =  [getdof(stateXUA[1][idxLoad];field=:t2,nodID=nodid[1:nnod]) for idxLoad ∈ 1:nLoadSteps_inv]
-# U_t_inv = [getdof(stateXUA[1][idxLoad];class = :U, field=:t2,nodID=nodid[1:nnod]) for idxLoad ∈ 1:length(time)]
-
-# figure     = Figure(size = (1000,1000))
-# ax      = Axis3(figure[1,1],xlabel="x [m]", ylabel="y [m]", zlabel="z [m]",aspect=:equal)
-# for to_draw ∈ 1:length(time)
-#     draw!(ax,stateXUA[1][to_draw]; EulerBeam3D=(;Uscale=100.))#EulerBeam3D=(;nseg=20,  line_color= RGBf(1.0, to_draw/nLoadSteps, 0.))
-#     # draw!(ax,state[to_draw];EulerBeam3D=(;nseg=20,  line_color= RGBf(0.0, 0.0, 1.0 )))
-# end
-# display(figure)
-
-# fig = Figure()
-# axId=1;
-# for idx=1:5:length(time)
-#     local ax = Axis(fig[1,axId])
-#     lines!(ax,U_t_inv[idx],1:nnod; color=:red)
-#     lines!(ax,NodalImpulse.(time[idx],1:nnod),1:nnod; color=:black, linestyle=:dash)
-#     global axId+=1
-#     hidedecorations!(ax)
-#     hidespines!(ax)
-#     xlims!(ax,F,0.)
-# end
-# display(fig)
+fig = Figure(size = (1600, 400))
+for (axId, idx) in enumerate(snapshots)
+    t = time[idx]
+    ax = Axis(fig[1, axId]; title = @sprintf("t = %.3f s", t))
+    y_inv = getdof(stateXUA[1][idx]; field=:t2, nodID=nodid)/maxNegativeDisp
+    
+    # Reference line
+    lines!(ax,[0,0],[0,L],color=:grey)
+    # Show displacements from direct and inverse analyses in black 
+    lines!(ax, [field(s, t)[1][2] for s in sgrid]/maxNegativeDisp, sgrid;   color=(:black,0.5))
+    lines!(ax, y_inv, range(0, L, length=nnod);                             color=:black)
+    # Show forces, actual and estimated inverse analyses in red
+    lines!(ax, NodalImpulse.(t, 2:nnodd-1)/abs(F), (2:nnodd-1)*L/nnodd;     color=(:red,0.5))
+    lines!(ax,  U_t_inv[:,idx]/abs(F), (2:nnod-1)*L/nnod;                   color=:red)
+    # Decoration
+    ylims!(ax, [0 L])
+    xlims!(ax, [-1,1])
+    hidedecorations!(ax; label=false); 
+    hidespines!(ax);     
+    ax.xreversed[] = true
+    ax.yreversed[] = true5
+end
+display(fig)
