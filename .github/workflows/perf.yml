@@ -34,5 +34,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} 
         run: >
           cd perf;
-          DISPLAY=:0 xvfb-run -s '-screen 0 1024x768x24';
+          DISPLAY=:0 xvfb-run -s '-screen 0 1024x768x24'
           julia --project=. --color=yes runBenchmarks.jl
