@@ -3,10 +3,10 @@ using Muscade.Toolbox
 include("BeamFieldInterpolator.jl")
 
 L   = 10.;          # Length of the beam [m]
-EI₃ = 5e3;          # Bending stiffness [Nm²]
+EI = 5e3;          # Bending stiffness [Nm²]
 μ   = 1.;           # Linear mass along main axis [kg/m]
 Cl  = 5.0;
-mat         = BeamCrossSection(EA=1e6,EI₂=1e6,EI₃=EI₃,GJ=1e6,μ=μ,ι₁=1.,Cl₂=Cl);
+mat         = BeamCrossSection(EA=1e6,EI₂=EI,EI₃=EI,GJ=1e6,μ=μ,ι₁=1.,Cl₂=Cl);
 
 # Direct model
 timed    = 0:0.002:1.0   # Time vector
@@ -42,7 +42,9 @@ eleid   = addelement!(model, EulerBeam3D, mesh; mat)
 [addelement!(model,DofLoad,[nodid[inod]];field=:t2,value=NodalImpulse,args=(inod,)) for inod ∈ 1:nnodd]
 
 initialstate    = initialize!(model; time=-0.001);
-println("Solving direct problem...")
+println("Solving eigenvalue problem...")
+eigsd = solve(EigX{ℝ}; linearisationstate=initialstate, nmod=15);
+println("Solving direct problem in time-domain...")
 state           = solve(SweepX{2};initialstate,time=timed,verbose=false);
 maxNegativeDisp = abs(minimum(getdof(state,field=:t2)))
 field           = beamfield(state, model, nodid, eleid)          
@@ -132,7 +134,28 @@ end
 @functor with() costU(u, t) = 1/2 * u^2/(.1*F)^2
 [addelement!(model_inv,SingleUdof, [nodid[inod]]; Xfield=:t2, Ufield=:t2, cost=costU)  for inod in 2:nnod-1];
 
+
 initialstate_inv    = initialize!(model_inv;time=0.)
+
+# Sanity check: verification that eigenvalues are the same for the direct and inverse model.
+eigs = solve(EigX{ℝ}; linearisationstate=initialstate_inv, nmod=15);
+print("Maximum deviation of eigenfrequency (for the 15 first modes): ")
+print(maximum(abs.((eigs.ω-eigsd.ω)./eigsd.ω*100)))
+println("percent")
+# eigs = solve(EigX{ℂ}; linearisationstate=initialstate_inv, nmod=15);
+# eigs = solve(EigX{:fullℝ}; linearisationstate=initialstate_inv);
+
+## EigXU
+# xn         = 1e-2
+# λn         = 1e6
+# un         = 1.
+# σₓᵤ     = (X=(t1 =.1,t2 =1.,t3 =.1,r1 =.1,r2 =.1,r3 =.1,
+#              λt1=λn,λt2=λn,λt3=λn,λr1=λn,λr2=λn,λr3=λn),
+#           U=(t1 =un,t2 =un,t3 =un,r1 =un,r2 =un,r3 =un))
+# eigincXU          = solve(EigXU{2,0};Δω=0.01, p=8, nmod=10,linearisationstate=initialstate_inv,verbose=true,tol=1e-20,σₓᵤ)
+# Muscade.GUI(initialstate_inv,eigincXU)
+
+## DirectXUA analysis
 stateXUA         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[time],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20);
 # stateXUA         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.);
 
@@ -163,6 +186,6 @@ for (axId, idx) in enumerate(snapshots)
     hidedecorations!(ax; label=false); 
     hidespines!(ax);     
     ax.xreversed[] = true
-    ax.yreversed[] = true5
+    ax.yreversed[] = true
 end
 display(fig)
