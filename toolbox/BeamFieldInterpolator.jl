@@ -1,26 +1,3 @@
-# Interpolate displacements, accelerations and curvatures at any time and any location
-# along a beam, from the result of a SweepX{2} (second-order in time) analysis.
-#
-# All field values are read back from the solver with getresult/getdof — nothing is
-# re-derived from shape functions:
-#   - Gauss-point positions/velocities/accelerations and curvatures via `@request gp(x, κgp)`
-#     (the element field is cubic in the local coordinate ζ, so a cubic Lagrange
-#      interpolation through the 4 Gauss points is exact; curvature is linear in ζ)
-#   - nodal displacements via getdof(...; order=0,1,2), used verbatim at node locations
-#   - time interpolation is linear, via Muscade.interpolator
-#
-# Usage (model defined as in LoadEstimationBeam.jl):
-#   field          = beamfield(state, model, nodid, eleid)        # build once, after solve(SweepX{2}; ...)
-#   u, a, κ        = field(s, t)                                   # displacement, acceleration, curvature
-#   u, v, a, κ, κ̇, κ̈ = beamfield(state, model, nodid, eleid; full=true)(s, t)
-#
-#   s is the arc length along the as-meshed centroidal axis, 0 ≤ s ≤ L
-#     (for a straight beam along x, s is simply the x-coordinate)
-#   t is any time; values are linearly interpolated (and extrapolated) between load steps
-#
-# `eleid` may mix element types (e.g. EulerBeam3D and ElementCostAndConstraint wrapping
-# EulerBeam3D, as in an inverse model with strain gauges); they are grouped internally.
-
 using Muscade, StaticArrays, LinearAlgebra
 
 """
