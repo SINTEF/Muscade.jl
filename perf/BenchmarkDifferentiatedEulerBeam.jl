@@ -44,8 +44,6 @@ Muscade.diffed_lagrangian{2}(beamWithStrainGaugeMeasurement;Λ,X,U,A,t);
 end
 
 benchmarkID = "CompileAutoDiffBeam"
-println(benchmarkID)
-println("   Compilation")
 tic = time()
     benchmarkDiffEulerBeam3D(beam,beamWithStrainGaugeMeasurement)
 toc = time()

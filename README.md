@@ -1,8 +1,6 @@
 # Muscade.jl
 
-**Create and solve FEM-constrained optimisation models.**
-
-
+`Muscade.jl` is a Julia package designed to create and solve FEM-constrained optimisation models.
 
 ## What are FEM-constrained optimisation problems
 
@@ -18,7 +16,7 @@ FEM-constrained optimisation problems are optimisation problems that apply equil
 
 ## Purpose
 
-*Muscade.jl* aims to be a general platform for the solution of FEM-constrained optimisation problems, using differentiable FEM, and implementing algorithms adapted from optimal control. It uses Lagrange multipliers to handle a large number of constraints. 
+`Muscade.jl` aims to be a general platform for the solution of FEM-constrained optimisation problems, using differentiable FEM, and implementing algorithms adapted from optimal control. It uses Lagrange multipliers to handle a large number of constraints. 
 
 Muscade is not specific to a given branch of physics or engineering.  Instead, it provides a generic platform for the development of application-specific sets of elements, with a well-defined API for the element-developers. 
 
@@ -28,20 +26,27 @@ Solving FEM-constrained optimisation problems consists in optimising an objectiv
 
 The unknowns that are dual to the FEM equations are noted X-dofs (the *response* of the model). The rest of the unknowns can be separated into U-dofs (varying with time, generaly *unknown loads*) and A-dofs (constant over time, generaly *unknown model parameters*). The conditions for such a constrained optimisation problem to be well-posed are the Babushka-Brezzi conditions, which say, in essence “if you do not restrain, then at least measure”.
 
-## Official documentation
+## Installing Muscade.jl
 
-See the [documentation](https://sintef.github.io/Muscade.jl/stable/index.html). The dev branch also has its online [documentation](https://sintef.github.io/Muscade.jl/dev/).
+For the latest release, in the REPL, type `]` (to go into package management mode), followed by `add Muscade`.
 
-## Installing the latest release of Muscade.jl
+Some newer features, which have the vocation to be part of the next release, are generally pushed to the [dev branch](https://github.com/SINTEF/Muscade.jl/tree/dev). Pull that branch from the project repository, and in package mode, type `dev /pathToLocalCopyOf/Muscade.jl`. 
 
-In the REPL, type `]` (to go into package management mode), followed by 
+## Documentation
 
-- `add Muscade`.
-- Press the `backspace` key to leave the package manager.
+See the documentation for the [latest release](https://sintef.github.io/Muscade.jl/stable/index.html), and for the [dev branch](https://sintef.github.io/Muscade.jl/dev/).
 
-## Using the newest features of Muscade.jl
-
-Some newer features, which have the vocation to be part of the next release, are generally pushed to the [dev branch](https://github.com/SINTEF/Muscade.jl/tree/dev). Pull that branch from the project repository, and in package mode, type `dev /pathToLocalCopyOf/Muscade.jl`. The dev branch also has its online [documentation](https://sintef.github.io/Muscade.jl/dev/).
+## Repository layout
+```
+Muscade.jl/
+├── src/            Core package source
+├── test/           Test suite
+├── docs/           Documentation
+├── examples/       Standalone analysis scripts (also used in documentation)
+├── toolbox/        Convenient set of elements and functions, constitutes Muscade.Toolbox
+├── perf/           Benchmark and profiling scripts
+└── .github/        Continuous integration workflows
+```
 
 ## Citation
 
