@@ -1,10 +1,13 @@
 # Benchmarking performance of Muscade, including problems of realistic size
-# Store computational time for future reference, and generate flame graphs
+# Store computational time for future reference, and generate flame graphs (when asked)
 
 using BenchmarkTools
 using Profile,ProfileSVG
 using LinearAlgebra
 using Dates
+
+# Activate the following for a detailed profiling.
+produceFlameGraphs = false;
 
 function newEntryInBenchmarkHistory(modelID,runDuration)
     commit_hash         = readchomp(`git -C $(@__DIR__) rev-parse HEAD`)
@@ -14,9 +17,9 @@ function newEntryInBenchmarkHistory(modelID,runDuration)
     nBLASthreads        = BLAS.get_num_threads()
     benchmark_datetime  = Dates.now()
     julia_version       = VERSION
-    open(joinpath(@__DIR__, "BenchmarkHistory.txt"), "a") do file
-        println(file, "$modelID $commit_hash $julia_version $username $pc_id $machine $nBLASthreads $benchmark_datetime $runDuration")
-    end
+    summary             = "$modelID $commit_hash $julia_version $username $pc_id $machine $nBLASthreads $benchmark_datetime $runDuration"
+    println(summary)
+    open(joinpath(@__DIR__, "BenchmarkHistory.txt"), "a") do file; println(file, summary); end
 end
 
 println("Running benchmark tests, ensure that your computer is in performance mode.")

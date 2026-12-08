@@ -94,22 +94,15 @@ nStaticLoadSteps= length(staticLoadSteps)
 dynamicLoadSteps= (0.1:0.3:100)*1.0
 
 for model ∈ [BarModel BeamModel]
-local initialstate = initialize!(model);
-
-local benchmarkID = "SweepX"*string(model.ID)*"Catenary"
-println(benchmarkID)
-println("   Static analysis")
-local staticStates        = solve(SweepX{0};initialstate,time=staticLoadSteps,verbose=false);
-
-println("   First run of the dynamic analysis to trigger compilation")
-solve(SweepX{2}; initialstate=staticStates[nStaticLoadSteps], time=dynamicLoadSteps, verbose=false);
-
-println("   Second run to assess computational time")
-local benchmark_seconds   = @belapsed solve(SweepX{2}; initialstate=$staticStates[nStaticLoadSteps], time=$dynamicLoadSteps, verbose=false);
-newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
-
-println("   Third run for detailed profiling")
-Profile.clear()
-@profile solve(SweepX{2}; initialstate=staticStates[nStaticLoadSteps], time=dynamicLoadSteps, verbose=false);
-ProfileSVG.save("Profile_$(benchmarkID).svg",width=1800, maxdepth=100, maxframes=100000)
+    local initialstate          = initialize!(model);
+    local benchmarkID           = "SweepX"*string(model.ID)*"Catenary"
+    local staticStates          = solve(SweepX{0};initialstate,time=staticLoadSteps,verbose=false);
+    solve(SweepX{2}; initialstate=staticStates[nStaticLoadSteps], time=dynamicLoadSteps, verbose=false);
+    local benchmark_seconds     = @belapsed solve(SweepX{2}; initialstate=$staticStates[nStaticLoadSteps], time=$dynamicLoadSteps, verbose=false);
+    newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
+    if produceFlameGraphs
+        Profile.clear()
+        @profile solve(SweepX{2}; initialstate=staticStates[nStaticLoadSteps], time=dynamicLoadSteps, verbose=false);
+        ProfileSVG.save("Profile_$(benchmarkID).svg",width=1800, maxdepth=100, maxframes=100000)
+    end
 end

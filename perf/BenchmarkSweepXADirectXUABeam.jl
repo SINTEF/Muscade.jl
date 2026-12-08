@@ -95,26 +95,22 @@ XUAinitialState    = initialize!(XUAmodel;time=0.);
 
 # Test SweepXA
 benchmarkID = "SweepXATuningFork"
-println(benchmarkID)
-println("   First run to trigger compilation")
-optimXAstate  = solve(SweepXA{2}; initialstate=XAinitialState, time=timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
-println("   Second run to assess computational time")
+optimXAstate        =           solve(SweepXA{2}; initialstate=XAinitialState, time=timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
 benchmark_seconds   = @belapsed solve(SweepXA{2}; initialstate=$XAinitialState, time=$timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
 newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
-println("   Third run for detailed profiling")
-Profile.clear()
-@profile solve(SweepXA{2}; initialstate=XAinitialState, time=timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
-ProfileSVG.save("Profile_"*benchmarkID*".svg",width=1800, maxdepth=100, maxframes=100000)
+if produceFlameGraphs
+    Profile.clear()
+    @profile solve(SweepXA{2}; initialstate=XAinitialState, time=timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
+    ProfileSVG.save("Profile_"*benchmarkID*".svg",width=1800, maxdepth=100, maxframes=100000)
+end
 
 # Test DirectXUA
 benchmarkID = "DirectXUATuningFork"
-println(benchmarkID)
-println("   First run to trigger compilation")
-optimXAstate  = solve(DirectXUA{2,0,1};primerstate=[XUAinitialState], time=[timeVec],maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false);
-println("   Second run to assess computational time")
+optimXAstate        =           solve(DirectXUA{2,0,1};primerstate=[XUAinitialState], time=[timeVec],maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false);
 benchmark_seconds   = @belapsed solve(DirectXUA{2,0,1};primerstate=[$XUAinitialState], time=[$timeVec], maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false) 
 newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
-println("   Third run for detailed profiling")
-Profile.clear()
-@profile solve(DirectXUA{2,0,1};primerstate=[XUAinitialState], time=[timeVec], maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false);
-ProfileSVG.save("Profile_"*benchmarkID*".svg",width=1800, maxdepth=100, maxframes=100000)
+if produceFlameGraphs
+    Profile.clear()
+    @profile solve(DirectXUA{2,0,1};primerstate=[XUAinitialState], time=[timeVec], maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false);
+    ProfileSVG.save("Profile_"*benchmarkID*".svg",width=1800, maxdepth=100, maxframes=100000)
+end
