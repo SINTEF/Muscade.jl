@@ -22,7 +22,6 @@
 # EulerBeam3D, as in an inverse model with strain gauges); they are grouped internally.
 
 using Muscade, StaticArrays, LinearAlgebra
-using Muscade.Toolbox
 
 """
     field = beamfield(states, model, nodid, eleid; full=false)

@@ -1,20 +1,21 @@
+# # Estimation of impact load on a beam
+#
+
 using Muscade, StaticArrays, Printf, GLMakie
 using Muscade.Toolbox
-include("BeamFieldInterpolator.jl")
 
-L   = 10.;          # Length of the beam [m]
-EI = 5e3;          # Bending stiffness [Nm²]
-μ   = 1.;           # Linear mass along main axis [kg/m]
-Cl  = 5.0;
+L   = 10.;  # Length of the beam [m]
+EI = 5e3;   # Bending stiffness [Nm²]
+μ   = 1.;   # Mass per unit length [kg/m]
+Cl  = 5.0;  # Transverse damping coefficient [N/m/(m/s)]
 mat         = BeamCrossSection(EA=1e6,EI₂=EI,EI₃=EI,GJ=1e6,μ=μ,ι₁=1.,Cl₂=Cl);
 
 # Direct model
-timed    = 0:0.002:1.0   # Time vector
-nnodd    = 100+1         # Number of nodes
+timed    = 0:0.002:1.0  
+nnodd    = 100+1;
 
-# Impulse wave load
-# starts/stops at the node located at 0.25/0.75 * length of the beam
-# velocity of the wave, such that half of the beam is gone through in 0.2s. 
+# Impulse wave load: starts/stops at the node located at one and three quarters of the beam, respectively. 
+# The velocity of the wave is set such that the wave propagates over half of the beam in 0.2s. 
 F           = -100.0      # Amplitude of the load [N]
 t_impulse   = 0.05        # Duration of the impulse load at each location [s]
 @functor with(F, t_impulse, nnodd,L) function NodalImpulse(t,n) 
@@ -22,7 +23,7 @@ t_impulse   = 0.05        # Duration of the impulse load at each location [s]
         return 0.
     else
         x = (n-nnodd÷4)/nnodd*L; 
-        vel = (L/4)/(0.1)
+        vel = (L/2)/0.2
         tₛ = x/vel  
         if t<tₛ || t>tₛ+t_impulse; return 0.; 
         else                      return F * (1 - cos(2*π*(t-tₛ)/t_impulse))/2
@@ -33,61 +34,64 @@ end
 model   = Model(:DirectModel)
 nodid   = addnode!(model, hcat((0:L/(nnodd-1):L),zeros(Float64,nnodd,2)));
 mesh    = hcat(nodid[1:nnodd-1],nodid[2:nnodd])
-eleid   = addelement!(model, EulerBeam3D, mesh; mat)
-[addelement!(model,Hold,[nodid[1]]  ;field)         for field∈[:t1,:t2,:t3,:r1]];   # Support at one end
-[addelement!(model,Hold,[nodid[nnodd]]  ;field)    for field∈[:t1, :t2,:t3,:r1]];  # Support at the other end
-[addelement!(model,Hold,[nodid[i]] ;field=:t3)      for i in 2:nnodd-1]            # Planar motion constraint
+eleid   = addelement!(model, EulerBeam3D, mesh; mat);
 
-# Loading 
+# Enforce boundary conditions and planar motions
+[addelement!(model,Hold,[nodid[1]]  ;field)         for field∈[:t1,:t2,:t3,:r1]];
+[addelement!(model,Hold,[nodid[nnodd]]  ;field)    for field∈[:t1, :t2,:t3,:r1]];
+[addelement!(model,Hold,[nodid[i]] ;field=:t3)      for i in 2:nnodd-1];
+
+# Loading of the beam
 [addelement!(model,DofLoad,[nodid[inod]];field=:t2,value=NodalImpulse,args=(inod,)) for inod ∈ 1:nnodd]
 
 initialstate    = initialize!(model; time=-0.001);
-println("Solving eigenvalue problem...")
+
+# Solve eigenvalue problem
 eigsd = solve(EigX{ℝ}; linearisationstate=initialstate, nmod=15);
-println("Solving direct problem in time-domain...")
+
+# Solving direct problem in time-domain
 state           = solve(SweepX{2};initialstate,time=timed,verbose=false);
 maxNegativeDisp = abs(minimum(getdof(state,field=:t2)))
 field           = beamfield(state, model, nodid, eleid)          
 
-# Draw
-println("Showing solution...")
-figure  = Figure(size = (1000, 1000))
-axDisp  = Axis(figure[1,1], ylabel="Displacement [m]")
-axAcc   = Axis(figure[2,1], ylabel="Acceleration [g]")
-axKappa = Axis(figure[3,1], ylabel="Curvature [1/m]", xlabel="x [m]")
+#src # Draw solution
+#src figure  = Figure(size = (1000, 1000))
+#src axDisp  = Axis(figure[1,1], ylabel="Displacement [m]")
+#src axAcc   = Axis(figure[2,1], ylabel="Acceleration [g]")
+#src axKappa = Axis(figure[3,1], ylabel="Curvature [1/m]", xlabel="x [m]")
+#src 
+#src # observables for the animated lines (fixed x, observable y)
+#src sgrid   = range(0, L, length=200)
+#src pos_obs = Observable([field(s, 0.0)[1][2] for s in sgrid])      
+#src acc_obs = Observable([field(s, 0.0)[2][2] for s in sgrid]/9.81) 
+#src κ_obs   = Observable([field(s, 0.0)[3][2] for s in sgrid])      
+#src time_txt= Observable("t = 0.000 s")
+#src load_pts= Observable(Point3f[])
+#src 
+#src # Initial plot
+#src lines!(axDisp,  sgrid, pos_obs; color=:black)
+#src lines!(axAcc,   sgrid, acc_obs; color=:black)
+#src lines!(axKappa, sgrid, κ_obs;   color=:black)
+#src scatter!(axDisp, load_pts; color=:red, markersize=8)
+#src text!(axDisp, 0.98, 0.98; text=time_txt, space=:relative, align=(:right, :top), fontsize=20)
+#src 
+#src xlims!(axDisp, [0 L]);  ylims!(axDisp, [-1.0 1.0])
+#src xlims!(axAcc, [0 L]);   ylims!(axAcc,[-20,20])
+#src xlims!(axKappa, [0 L]); ylims!(axKappa,[-.1,.1])
+#src 
+#src record(figure, "DirectSimulation.mp4", 1:length(timed); framerate=30) do to_draw
+#src     t = timed[to_draw]                                    
+#src     time_txt[] = @sprintf("t = %4.3f",t)
+#src     load_pts[] = [Point3f(model.nod[inod].coord[1], NodalImpulse(t, inod)/F, 0.0) for inod in 1:nnodd]
+#src     pos_obs[] = [field(s, t)[1][2] for s in sgrid]      
+#src     acc_obs[] = [field(s, t)[2][2]/9.81 for s in sgrid] 
+#src     κ_obs[]   = [field(s, t)[3][2] for s in sgrid]      
+#src end
 
-# observables for the animated lines (fixed x, observable y)
-sgrid   = range(0, L, length=200)
-pos_obs = Observable([field(s, 0.0)[1][2] for s in sgrid])      
-acc_obs = Observable([field(s, 0.0)[2][2] for s in sgrid]/9.81) 
-κ_obs   = Observable([field(s, 0.0)[3][2] for s in sgrid])      
-time_txt= Observable("t = 0.000 s")
-load_pts= Observable(Point3f[])
-
-# Initial plot
-lines!(axDisp,  sgrid, pos_obs; color=:black)
-lines!(axAcc,   sgrid, acc_obs; color=:black)
-lines!(axKappa, sgrid, κ_obs;   color=:black)
-scatter!(axDisp, load_pts; color=:red, markersize=8)
-text!(axDisp, 0.98, 0.98; text=time_txt, space=:relative, align=(:right, :top), fontsize=20)
-
-xlims!(axDisp, [0 L]);  ylims!(axDisp, [-1.0 1.0])
-xlims!(axAcc, [0 L]);   ylims!(axAcc,[-20,20])
-xlims!(axKappa, [0 L]); ylims!(axKappa,[-.1,.1])
-
-record(figure, "DirectSimulation.mp4", 1:length(timed); framerate=30) do to_draw
-    t = timed[to_draw]                                    
-    time_txt[] = @sprintf("t = %4.3f",t)
-    load_pts[] = [Point3f(model.nod[inod].coord[1], NodalImpulse(t, inod)/F, 0.0) for inod in 1:nnodd]
-    pos_obs[] = [field(s, t)[1][2] for s in sgrid]      
-    acc_obs[] = [field(s, t)[2][2]/9.81 for s in sgrid] 
-    κ_obs[]   = [field(s, t)[3][2] for s in sgrid]      
-end
-
-## Inverse model
+# Prepare inverse model
 Δt      = 0.003          
 p       = 7
-time    = 0.:Δt:(2^p-1)*Δt
+timei    = 0.:Δt:(2^p-1)*Δt
 nel     = 60
 nnod    = nel+1
 σκ = 1e-4; elementsWithStrainGauges     = 5:3:nnod-1;         
@@ -99,9 +103,9 @@ nodid       = addnode!(model_inv, hcat((0:L/(nnod-1):L),zeros(Float64,nnod,2)))
 mesh        = hcat(nodid[1:nnod-1],nodid[2:nnod])
 [addelement!(model_inv,Hold,[nodid[1]];     field)          for field∈[:t1,:t2,:t3,:r1]];
 [addelement!(model_inv,Hold,[nodid[nnod]];  field)          for field∈[:t1,:t2,:t3,:r1]];
-[addelement!(model_inv,Hold,[nodid[i]];     field=:t3)      for i in 2:(nnod-1)] 
+[addelement!(model_inv,Hold,[nodid[i]];     field=:t3)      for i in 2:(nnod-1)];
 
-# Cost functions related to measurements
+# Add cost functions related to measurements
 req = @request κ;
 @functor with(σκ) costκ(eleres, t, κ_int)   = 1/2 * (κ_int(t) - eleres.κ[1][2])^2   /σκ^2
 @functor with(σx) costPos(x, t, meas)       = 1/2 * (meas(t)-x)^2                   /σx^2
@@ -130,57 +134,53 @@ for inod ∈ 1:nnod
     end
 end
 
-# Regularisation of external forces
-@functor with() costU(u, t) = 1/2 * u^2/(.1*F)^2
+# Regularise external forces
+@functor with(F) costU(u, t) = 1/2 * u^2/(.1*F)^2
 [addelement!(model_inv,SingleUdof, [nodid[inod]]; Xfield=:t2, Ufield=:t2, cost=costU)  for inod in 2:nnod-1];
 
-
-initialstate_inv    = initialize!(model_inv;time=0.)
+initialstate_inv    = initialize!(model_inv;time=0.);
 
 # Sanity check: verification that eigenvalues are the same for the direct and inverse model.
 eigs = solve(EigX{ℝ}; linearisationstate=initialstate_inv, nmod=15);
 print("Maximum deviation of eigenfrequency (for the 15 first modes): ")
 print(maximum(abs.((eigs.ω-eigsd.ω)./eigsd.ω*100)))
-println("percent")
-# eigs = solve(EigX{ℂ}; linearisationstate=initialstate_inv, nmod=15);
-# eigs = solve(EigX{:fullℝ}; linearisationstate=initialstate_inv);
+println(" %")
+#src eigs = solve(EigX{ℂ}; linearisationstate=initialstate_inv, nmod=15);
+#src eigs = solve(EigX{:fullℝ}; linearisationstate=initialstate_inv);
 
-## EigXU
-# xn         = 1e-2
-# λn         = 1e6
-# un         = 1.
-# σₓᵤ     = (X=(t1 =.1,t2 =1.,t3 =.1,r1 =.1,r2 =.1,r3 =.1,
-#              λt1=λn,λt2=λn,λt3=λn,λr1=λn,λr2=λn,λr3=λn),
-#           U=(t1 =un,t2 =un,t3 =un,r1 =un,r2 =un,r3 =un))
-# eigincXU          = solve(EigXU{2,0};Δω=0.01, p=8, nmod=10,linearisationstate=initialstate_inv,verbose=true,tol=1e-20,σₓᵤ)
-# Muscade.GUI(initialstate_inv,eigincXU)
+#src # Solve EigXU?
+#src  xn         = 1e-2
+#src  λn         = 1e6
+#src  un         = 1.
+#src  σₓᵤ     = (X=(t1 =.1,t2 =1.,t3 =.1,r1 =.1,r2 =.1,r3 =.1,
+#src               λt1=λn,λt2=λn,λt3=λn,λr1=λn,λr2=λn,λr3=λn),
+#src            U=(t1 =un,t2 =un,t3 =un,r1 =un,r2 =un,r3 =un))
+#src  eigincXU          = solve(EigXU{2,0};Δω=0.01, p=8, nmod=10,linearisationstate=initialstate_inv,verbose=true,tol=1e-20,σₓᵤ)
+#src  Muscade.GUI(initialstate_inv,eigincXU)
 
-## DirectXUA analysis
-stateXUA         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[time],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20);
-# stateXUA         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.);
+# DirectXUA analysis
+stateXU         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[timei],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20);
+#src stateXU         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.);
 
-## Compare direct vs inverse solutions at a few time snapshots
-# When it will be possible to extract results from ElementCostAndConstraint, use field(⋅,⋅) for both direct and inverse solution. 
+# Compare direct vs inverse solutions at a few time snapshots
+# Note: when it will be possible to extract results from ElementCostAndConstraint, use field(⋅,⋅) for both direct and inverse solution. 
 sgrid   = range(0, L, length=200)     
 s_inv   = range(0, L, length=nnod)    
-snapshots = 1:length(time)÷15:length(time)
-U_t_inv = getdof(stateXUA[1],field=:t2,class=:U)*nnod/nnodd
+snapshots = 1:length(timei)÷15:length(timei)
+U_t_inv = getdof(stateXU[1],field=:t2,class=:U)*nnod/nnodd;
 
+# Show actual and estimated displacements (black) and forces (red).
+# The ligher curve corresponds to the actual quantities, while the darker ones correspond to the estimated quantities.
 fig = Figure(size = (1600, 400))
 for (axId, idx) in enumerate(snapshots)
-    t = time[idx]
+    t = timei[idx]
     ax = Axis(fig[1, axId]; title = @sprintf("t = %.3f s", t))
-    y_inv = getdof(stateXUA[1][idx]; field=:t2, nodID=nodid)/maxNegativeDisp
-    
-    # Reference line
+    y_inv = getdof(stateXU[1][idx]; field=:t2, nodID=nodid)/maxNegativeDisp    
     lines!(ax,[0,0],[0,L],color=:grey)
-    # Show displacements from direct and inverse analyses in black 
     lines!(ax, [field(s, t)[1][2] for s in sgrid]/maxNegativeDisp, sgrid;   color=(:black,0.5))
     lines!(ax, y_inv, range(0, L, length=nnod);                             color=:black)
-    # Show forces, actual and estimated inverse analyses in red
     lines!(ax, NodalImpulse.(t, 2:nnodd-1)/abs(F), (2:nnodd-1)*L/nnodd;     color=(:red,0.5))
     lines!(ax,  U_t_inv[:,idx]/abs(F), (2:nnod-1)*L/nnod;                   color=:red)
-    # Decoration
     ylims!(ax, [0 L])
     xlims!(ax, [-1,1])
     hidedecorations!(ax; label=false); 
@@ -188,4 +188,11 @@ for (axId, idx) in enumerate(snapshots)
     ax.xreversed[] = true
     ax.yreversed[] = true
 end
-display(fig)
+
+currentDir = @__DIR__
+if occursin("build", currentDir)
+    save(normpath(joinpath(currentDir,"..","src","assets","loadOnBeam.png")),fig)
+elseif occursin("examples", currentDir)
+    save(normpath(joinpath(currentDir,"loadOnBeam.png")),fig)
+end
+# ![Result](assets/loadOnBeam.png)

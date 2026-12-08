@@ -4,7 +4,7 @@ muscade     = normpath(joinpath(docs,".."))
 docsrc      = joinpath(docs,"src")
 
 analysisExampleSrc(ex) = normpath(joinpath(docs,"..","examples",ex))
-analysisExamples    = ["StaticBeamAnalysis","ModalBeamAnalysis","DynamicBeamAnalysis","DecayAnalysis","TuningFork"]
+analysisExamples    = ["StaticBeamAnalysis","ModalBeamAnalysis","DynamicBeamAnalysis","DecayAnalysis","LoadEstimationBeam","TuningFork"]
 
 elementExampleSrc(ex) = normpath(joinpath(docs,"..","toolbox",ex))
 elementExamples    =  ["DryFriction","BarElement","BeamElement"]

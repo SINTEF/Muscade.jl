@@ -149,6 +149,9 @@ module Muscade
 
         include("../toolbox/Unit.jl") 
         export ←,→
+
+        include("../toolbox/BeamFieldInterpolator.jl")
+        export beamfield
     end
 
 end

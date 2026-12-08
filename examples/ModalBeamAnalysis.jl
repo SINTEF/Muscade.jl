@@ -44,7 +44,7 @@ fig      = Figure(size = (2000,1000))
 axes = [Axis(fig[idxLine,1], yminorgridvisible = false,xminorgridvisible = false ) for idxLine=1:3]
 axes[1].title = "Modeshapes of a simply supported beam. Muscade (" *string(nel)*" elements): markers. Analytical solution: lines. "
 for idxMod=1:nmod
-    eigres  = increment(state[1],res,[idxMod],[1]);
+    eigres  = increment(initialstate,res,[idxMod],[1]);
     t2_eig  = getdof(eigres;field=:t2,nodID=nodid[1:Nnod])
     δ       = sign(Φₙ(idxMod,0:L/nel:L)'*t2_eig) * maximum(t2_eig)
     selectAxis = axes[mod(idxMod-1,3)+1]
