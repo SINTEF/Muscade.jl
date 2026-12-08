@@ -97,6 +97,7 @@ XUAinitialState    = initialize!(XUAmodel;time=0.);
 benchmarkID = "SweepXATuningFork"
 optimXAstate        =           solve(SweepXA{2}; initialstate=XAinitialState, time=timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
 benchmark_seconds   = @belapsed solve(SweepXA{2}; initialstate=$XAinitialState, time=$timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
+compareToPreviousRuns(benchmarkID,benchmark_seconds,previousRuns)
 newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
 if produceFlameGraphs
     Profile.clear()
@@ -108,6 +109,7 @@ end
 benchmarkID = "DirectXUATuningFork"
 optimXAstate        =           solve(DirectXUA{2,0,1};primerstate=[XUAinitialState], time=[timeVec],maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false);
 benchmark_seconds   = @belapsed solve(DirectXUA{2,0,1};primerstate=[$XUAinitialState], time=[$timeVec], maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false) 
+compareToPreviousRuns(benchmarkID,benchmark_seconds,previousRuns)
 newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
 if produceFlameGraphs
     Profile.clear()

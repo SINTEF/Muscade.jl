@@ -99,6 +99,7 @@ for model ∈ [BarModel BeamModel]
     local staticStates          = solve(SweepX{0};initialstate,time=staticLoadSteps,verbose=false);
     solve(SweepX{2}; initialstate=staticStates[nStaticLoadSteps], time=dynamicLoadSteps, verbose=false);
     local benchmark_seconds     = @belapsed solve(SweepX{2}; initialstate=$staticStates[nStaticLoadSteps], time=$dynamicLoadSteps, verbose=false);
+    compareToPreviousRuns(benchmarkID,benchmark_seconds,previousRuns)
     newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
     if produceFlameGraphs
         Profile.clear()

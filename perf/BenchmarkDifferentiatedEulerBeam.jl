@@ -46,5 +46,6 @@ end
 benchmarkID = "CompileAutoDiffBeam"
 tic = time()
     benchmarkDiffEulerBeam3D(beam,beamWithStrainGaugeMeasurement)
-toc = time()
-newEntryInBenchmarkHistory(benchmarkID,toc-tic)
+compileDuration = time()-tic
+compareToPreviousRuns(benchmarkID,compileDuration,previousRuns)
+newEntryInBenchmarkHistory(benchmarkID,compileDuration)
