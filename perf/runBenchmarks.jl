@@ -33,7 +33,7 @@ function summarizeBenchmarkHistory(path = joinpath(@__DIR__, "BenchmarkHistory.t
         push!(get!(groups, e[1], Float64[]), parse(Float64, e[end]))
     end
     # Display on screen
-    println(rpad("modelID", 25), lpad("n", 4), lpad("mean [s]", 12), lpad("std [s]", 12))
+    println(rpad("benchmarkID", 25), lpad("n", 4), lpad("mean [s]", 12), lpad("std [s]", 12))
     for modelID in sort(collect(keys(groups)))
         durations = groups[modelID]
         println(rpad(modelID, 25), lpad(length(durations), 4),
