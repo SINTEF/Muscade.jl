@@ -96,6 +96,9 @@ module Runtest
         @testset "TestDrawBeamElement" begin
             include("TestDrawBeamElement.jl")
         end
+        @testset "TestBeamFieldInterpolator" begin
+            include("TestBeamFieldInterpolator.jl")
+        end
         @testset "TestPositionElement" begin
             include("TestPositionElement.jl")
         end

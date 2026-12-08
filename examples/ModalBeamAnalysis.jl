@@ -6,7 +6,6 @@ using Muscade, StaticArrays, GLMakie
 using Muscade.Toolbox
 
 L = 1.;  # Beam length [m]
-q = 0.0;  # Uniform lateral load [N/m]
 EI₂ = 1.;  # Bending stiffness [Nm²]
 EI₃ = 1.;  # Bending stiffness [Nm²]
 EA = 1e6;  # Axial stiffness [N]
@@ -28,16 +27,12 @@ eleid       = addelement!(model,EulerBeam3D,mesh;mat=mat,orient2=SVector(0.,1.,0
 [addelement!(model,Hold,[nodid[1]]  ;field) for field∈[:t1,:t2,:t3,:r1]]                                # Simply supported end 1
 [addelement!(model,Hold,[nodid[end]];field) for field∈[:t1,:t2,:t3,:r1]]                                # Simply supported end 2
 [addelement!(model,Hold,[nodid[nodeidx]];field=:t3) for nodeidx∈2:Nnod-1]                               # Enforce beam motions in one dimension to obtain planar modeshapes
-@functor with(q,L,Nnod) val(t) = sin(t)*q*L/Nnod
-[addelement!(model,DofLoad,[nodid[nodeidx]];field=:t2,value=val) for nodeidx=1:Nnod];    # Distributed vertical load q
 
 # Static analysis
 initialstate    = initialize!(model);
-state           = solve(SweepX{0};initialstate,time=[0.]);
-
 # Solve eigenvalue problem
 nmod            = 15
-res             = solve(EigX{ℝ};linearisationstate=state[1],nmod);
+res             = solve(EigX{ℝ};linearisationstate=initialstate,nmod);
 
 # Analytical solutions for the natural frequency of a simply supported beam 
 # See e.g. https://roymech.org/Useful_Tables/Vibrations/Natural_Vibrations_derivation.html
@@ -49,7 +44,7 @@ fig      = Figure(size = (2000,1000))
 axes = [Axis(fig[idxLine,1], yminorgridvisible = false,xminorgridvisible = false ) for idxLine=1:3]
 axes[1].title = "Modeshapes of a simply supported beam. Muscade (" *string(nel)*" elements): markers. Analytical solution: lines. "
 for idxMod=1:nmod
-    eigres  = increment(state[1],res,[idxMod],[1]);
+    eigres  = increment(initialstate,res,[idxMod],[1]);
     t2_eig  = getdof(eigres;field=:t2,nodID=nodid[1:Nnod])
     δ       = sign(Φₙ(idxMod,0:L/nel:L)'*t2_eig) * maximum(t2_eig)
     selectAxis = axes[mod(idxMod-1,3)+1]
