@@ -1,9 +1,9 @@
 name: Documentation build and deploy
 # See  https://documenter.juliadocs.org/stable/man/hosting/ 
-# Should host doc at https://sintef.github.io/Muscade.jl/dev 
-# or                 https://sintef.github.io/Muscade.jl/stable 
+# Hosts doc at  https://sintef.github.io/Muscade.jl/dev 
+# and           https://sintef.github.io/Muscade.jl/stable 
 on:
-  push:
+  push: 
     branches:
       - main
       - dev
@@ -11,7 +11,7 @@ on:
   pull_request:
     branches:
       - main
-
+      - dev  
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
