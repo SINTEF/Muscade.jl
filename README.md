@@ -37,6 +37,7 @@ Some newer features, which have the vocation to be part of the next release, are
 See the documentation for the [latest release](https://sintef.github.io/Muscade.jl/stable/index.html), and for the [dev branch](https://sintef.github.io/Muscade.jl/dev/).
 
 ## Repository layout
+```
 Muscade.jl/
 ├── src/            Core package source
 ├── test/           Test suite
@@ -45,6 +46,7 @@ Muscade.jl/
 ├── toolbox/        Convenient set of elements and functions, constitutes Muscade.Toolbox
 ├── perf/           Benchmark and profiling scripts
 └── .github/        Continuous integration workflows
+```
 
 ## Citation
 
