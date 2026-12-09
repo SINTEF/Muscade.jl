@@ -19,16 +19,16 @@ function Newmarkβdecrement!{OX}(Xₐ::NTuple{NDX,𝕣2},ΔXₐ,Xgr,Agr,c) where
     end
 end
 
-# reset existing `state` to `initialstate`
-function reset!(state::State{1,NDX,1},initialstate::State) where{NDX}
-    state.time = initialstate.time
-    for i=1:min(NDX,length(initialstate.X))
-        state.X[i]     .= initialstate.X[i]
-    end
-    for i= length(initialstate.X)+1:NDX
-        state.X[i]     .= 0.
-    end
-end
+# # reset existing `state` to `initialstate`
+# function reset!(state::State{1,NDX,1},initialstate::State) where{NDX}
+#     state.time = initialstate.time
+#     for i=1:min(NDX,length(initialstate.X))
+#         state.X[i]     .= initialstate.X[i]
+#     end
+#     for i= length(initialstate.X)+1:NDX
+#         state.X[i]     .= 0.
+#     end
+# end
 
 """
     sweeps = [Sweep{OX}(time=0:.1:1),...]
@@ -83,26 +83,53 @@ SweepData{OX}(data::T) where{OX,T} = SweepData{OX,T}(data)
 function makeSweepData(initialstate,sweep) 
     scheduler             = SingleDependencyScheduler([max(0,sweepᵢ.dependson) for sweepᵢ∈sweep])   
     nsweep                = length(sweep)
-    sweepdata             = Vector{SweepData                        }(undef,nsweep) # deliberate abstract eltype
-    states                = Vector{Vector{State{1,NDX,1}} where{NDX}}(undef,nsweep) # deliberate abstract eltype
+    sweepdata             = Vector{SweepData                        }(undef,nsweep) # deliberate abstract eltype. sweepdata[isweep]
+    states                = Vector{Vector{State{1,NDX,1}} where{NDX}}(undef,nsweep) # deliberate abstract eltype. states[isweep][istep] (NDX changes with isweep)
     model,dis             = initialstate[1].model,initialstate[1].dis
+    nXdof                 = getndof(model,:X)
+    A                     = copy(initialstate[1].A)
+    Λ                     = zeros(nXdof)     
+    SP                    = initialstate[1].SP
+    for initialstateᵢ ∈ initialstate
+        all(A .== initialstateᵢ.A) || muscadeerror("`initialstate[i].A` must be the same for all i")
+        length(initialstateᵢ.U)==1 || muscadeerror("`initialstate[i].U` must be of length 1 (OU==0, no dynamics) for all i")
+    end
+    
     while true # traverse the sweeps in scheduled order
         isweep,_,alldone  = next!(scheduler)
         alldone && break
         done!(scheduler,isweep)
+
         sweepᵢ            = sweep[isweep]
-        j                 = sweepᵢ.dependson
-        init              = j>0 ? states[+j][end] : initialstate[-j] # thanks to scheduler, states[j][end] is def'ed
         OX                = order(sweepᵢ)
+        j                 = sweepᵢ.dependson
+
+        if j>0   # dependson a sweep   
+            init          = states[+j][end]                 # just point to the tail of said sweep                                                                                   
+        else     # dependson an initialstate    
+            inⱼ           = initialstate[-j]
+            init          = State{1,OX+1,1}(inⱼ.time,(Λ,),deepcopy(inⱼ.X),(copy(inⱼ.U[1]),),A,SP,model,dis) # no aliasing Λ,X,U,A with user input
+        end
+
+        nstep             = length(sweepᵢ.time)
+        states[isweep]    = Vector{State{1,OX+1,1}}(undef,nstep) 
+        
+        for istep = 1:nstep
+            X             = 𝕣11(undef,OX+1)    # X[idx][idof]
+            for idx = 1:OX+1
+                X[idx]    = 𝕣1(undef,nXdof)  
+            end
+            states[isweep][istep] = State{1,OX+1,1}(sweepᵢ.time[istep],init.Λ,X,init.U,init.A,SP,model,dis) # no aliasing Λ,X,U,A with user input
+        end
+
         outX,asmX,   Xdofgr           = prepare(AssemblySweepX{OX},model,dis                              ) # assembler for std forward analysis
         outA,asmA,(_,Xdofgr,_,Adofgr) = prepare(AssemblyDirect    ,model,dis,Wanted{1,OX+1,1,1}(:all,:all)) # assembler for A-update 
         nXdof,nAdof       = getndof(Xdofgr),getndof(Adofgr)
         buffer            = NTuple{6}(𝕣1(undef,nXdof) for i=1:6)  
-        Xₐ                = NTuple{OX+1}(𝕣2(undef,nXdof,nAdof) for idx=1:OX+1)
         Qa,Qaa            = 𝕣1(undef,nAdof), 𝕣2(undef,nAdof,nAdof)
-        states[isweep]    = Vector{State{1,OX+1,1}}(undef,length(sweepᵢ.time)) 
-        sweepdata[isweep] = SweepData{OX}((;isweep,model,dis,sweep=sweepᵢ,outX,asmX,outA,asmA,initialstate=init,states=states[isweep],
-                                    Adofgr,Xdofgr,cXiter=Ref(0),buffer,Xₐ,Qa,Qaa))
+        
+        sweepdata[isweep] = SweepData{OX}((;isweep,model,dis,sweep=sweepᵢ,outX,asmX,outA,asmA,initialstate=init,
+                                    Adofgr,Xdofgr,cXiter=Ref(0),buffer,Qa,Qaa))
     end
 
     return sweepdata,states,scheduler
@@ -113,31 +140,38 @@ function addQa!(accum,sweepdata,dbg)
     accum.Qaa .+= sweepdata.data.Qaa
 end
 
-function sweep!(sweepdata::SweepData{OX},error_ch,dbg;iAiter,verbose,kwargs...) where{OX}  
+function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwargs...) where{OX}  
     local ◺Lλx, ◺K♯
        
-    o = sweepdata.data
-    zero!(o.Xₐ )
+    o        = sweepdata.data
+    oldstate = o.initialstate
+    nXdof    = getndof(o.model,:X)
+    nAdof    = getndof(o.model,:A)
+    Xₐ       = NTuple{OX+1}(zeros(nXdof,nAdof) for idx=1:OX+1) 
     zero!(o.Qa )
     zero!(o.Qaa)
 
-    state            = State{1,OX+1,1}(copy(o.initialstate))
-    state.Λ[1]      .= 0. 
+    # REPRISE my oldstate / newstate logic is wrong: Xiter 2 linearises at same oldstate as Xiter 1
+    # newstate becomes state, and we assemble at state
+    # oldstate becomes o.initialstate
 
-#    @dbg verbose o.sweep.time
     for (istep,t)    ∈ enumerate(o.sweep.time)
         if isready(error_ch)
-            verbose && println("Sweep interrupted")
+            verbose && println("Sweep $(o.isweep) interrupted")
             return
+        end
+        newstate   = states[o.isweep][istep] 
+        for idx = 1:OX+1
+            newstate.X[idx] .= oldstate.X[idx]
         end
 
        # verbose && @printf "        step %3d\n" istep
-        oldt         = state.time
-        state.time   = t
-        Δt           = t-oldt
+        oldt            = oldstate.time
+        newt            = newstate.time  
+        Δt              = newt-oldt
         if Δt≤0 
-            if istep==1 muscadeerror(@sprintf("Time step length not strictly positive at istep=1 (time[1]=%g, initialstate.time=%g, Δt=%g)",o.time[1],o.initialstate.time,Δt))
-            else        muscadeerror(@sprintf("Time step length not strictly positive at istep=%3d (time[istep]=%g, time[istep-1]=%g, Δt=%g)",istep,o.time[istep],o.time[istep-1],Δt))
+            if istep==1 muscadeerror(@sprintf("Time step length not strictly positive at isweep=%i istep=1 (time[1]=%g, initialstate.time=%g, Δt=%g)" ,o.isweep      ,newt,oldt,Δt))
+            else        muscadeerror(@sprintf("Time step length not strictly positive at isweep=%i istep=%i (time[istep]=%g, time[istep-1]=%g, Δt=%g)",o.isweep,istep,newt,oldt,Δt))
             end
         end
         o.outX.c = c = Newmarkβcoefficients{OX}(Δt,o.sweep.β,o.sweep.γ)
@@ -148,29 +182,29 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;iAiter,verbose,kwargs...) 
         for iXiter   ∈ 1:o.sweep.maxXiter
             o.cXiter[]  += 1
             firstXiter = iXiter==1 
-            if   firstXiter assemble!{:step}(o.outX,o.asmX,o.dis,o.model,state,Δt,(;dbg...,solver=:SweepXA,mission=:step,istep,iXiter))
-            else            assemble!{:iter}(o.outX,o.asmX,o.dis,o.model,state,Δt,(;dbg...,solver=:SweepXA,mission=:iter,istep,iXiter))
+            if   firstXiter assemble!{:step}(o.outX,o.asmX,o.dis,o.model,newstate,Δt,(;dbg...,solver=:SweepXA,mission=:step,istep,iXiter))
+            else            assemble!{:iter}(o.outX,o.asmX,o.dis,o.model,newstate,Δt,(;dbg...,solver=:SweepXA,mission=:iter,istep,iXiter))
             end
             try if istep==1 && firstXiter 
                     ◺Lλx = lu(       o.outX.Lλx) 
             else           lu!(◺Lλx, o.outX.Lλx) 
-            end catch;    muscadeerror(@sprintf("matrix factorization failed at Newmark-β, iAiter=%i, step=%i, iXiter=%i",iAiter,istep,iXiter)) end
+            end catch;    muscadeerror(@sprintf("Newmark-β matrix factorization failed at Aiter %i, sweep %i, step %i, Xiter %i",iAiter,o.isweep,istep,iXiter)) end
             ΔX       = ◺Lλx\o.outX.Lλ
-            Newmarkβdecrement!{OX}(state,ΔX ,o.Xdofgr,o.outX.c,firstXiter,o.buffer...)
+            Newmarkβdecrement!{OX}(newstate,ΔX ,o.Xdofgr,o.outX.c,firstXiter,o.buffer...)
+            #@dbg o.isweep istep iXiter oldstate.time oldstate.Λ oldstate.X oldstate.U newstate.time newstate.Λ newstate.X newstate.U newstate.A
 
             ΔX²,Lλ²  = sum(ΔX.^2),sum(o.outX.Lλ.^2)
             if ΔX²≤o.sweep.cΔX² && Lλ²≤o.sweep.cLλ² 
-                verbose && @printf "        sweep %3d, step %4d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n" o.isweep istep iXiter √(ΔX²) √(Lλ²)
-                o.states[istep] = State(state.time,state.Λ,deepcopy(state.X),state.U,state.A,state.SP,o.model,o.dis) 
+                verbose && @printf("        sweep %3d, step %4d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n",o.isweep,istep,iXiter,√(ΔX²),√(Lλ²))
                 break#out of the iXiter loop
             end
-            iXiter==o.sweep.maxXiter && muscadeerror(@sprintf("no convergence of step %3d for iAiter %3d after %3d iterations |Δx|=%g / %g, |Lλ|=%g / %g",istep,iAiter,iXiter,√(ΔX²),√(o.sweep.cΔX²),√(Lλ²)^2,√(o.sweep.cΔλ²)))
+            iXiter==o.sweep.maxXiter && muscadeerror(@sprintf("no X-convergence at Aiter %i, sweep %i,step %i, after %i iterations |Δx|=%g / %g, |Lλ|=%g / %g",iAiter,o.isweep,istep,iXiter,√(ΔX²),√(o.sweep.cΔX²),√(Lλ²)^2,√(o.sweep.cLλ²)))
         end
 
         if o.sweep.active(t) && istep>1
        #     verbose && @printf "            Assembling matrices for optimisation phase\n" 
 
-            assemble!{:matrices}(o.outA,o.asmA,o.dis,o.model,state,Δt,(;dbg...,solver=:SweepXA,phase=:Asensitivity,iAiter,istep))
+            assemble!{:matrices}(o.outA,o.asmA,o.dis,o.model,newstate,Δt,(;dbg...,solver=:SweepXA,phase=:Asensitivity,iAiter,istep))
             Lx,La,Lxx,Lax,Laa = o.outA.L1[ind.X], o.outA.L1[ind.A], o.outA.L2[ind.X,ind.X], o.outA.L2[ind.A,ind.X], o.outA.L2[ind.A,ind.A]
             Lλx,Lλa           = o.outA.L2[ind.Λ,ind.X],o.outA.L2[ind.Λ,ind.A]
 
@@ -180,13 +214,13 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;iAiter,verbose,kwargs...) 
             if istep>1
                 a₁,a₂,a₃,b₁,b₂,b₃  = c.a₁,c.a₂,c.a₃,c.b₁,c.b₂,c.b₃
                 if OX≥2 b₂♯,b₃♯    = b₂/(1-a₂), a₃/(1-a₂)+b₃       end
-                if OX≥1 o.Xₐ[2]   .= (1-a₂)  .* o.Xₐ[2] .- a₃      .* o.Xₐ[3]   end #         xₐ′-= aₐ
-                if OX≥2 o.Xₐ[3]   .= -b₂♯    .* o.Xₐ[2] .+ (1-b₃♯) .* o.Xₐ[3]   end # same as xₐ″-= bₐ but in place
+                if OX≥1 Xₐ[2]   .= (1-a₂)  .* Xₐ[2] .- a₃      .* Xₐ[3]   end #         xₐ′-= aₐ
+                if OX≥2 Xₐ[3]   .= -b₂♯    .* Xₐ[2] .+ (1-b₃♯) .* Xₐ[3]   end # same as xₐ″-= bₐ but in place
 
                 Rₐ                 = Matrix(Lλa[1,1]) 
-                Rₐ               .+= Lλx[1,1]*o.Xₐ[1]
-                if OX≥1 Rₐ       .+= Lλx[1,2]*o.Xₐ[2] end 
-                if OX≥2 Rₐ       .+= Lλx[1,3]*o.Xₐ[3] end
+                Rₐ               .+= Lλx[1,1]*Xₐ[1]
+                if OX≥1 Rₐ       .+= Lλx[1,2]*Xₐ[2] end 
+                if OX≥2 Rₐ       .+= Lλx[1,3]*Xₐ[3] end
                 K♯                 = Lλx[1,1]
                 if OX≥1 K♯.nzval .+= Lλx[1,2].nzval*c.a₁ end # operate on nzval directly, lest Sparse resize it
                 if OX≥2 K♯.nzval .+= Lλx[1,3].nzval*c.b₁ end 
@@ -196,7 +230,7 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;iAiter,verbose,kwargs...) 
                 else          lu!(◺K♯, K♯) 
                 end catch;    muscadeerror(@sprintf("matrix factorization failed at Xₐ evaluation, iAiter=%i, step=%i",iAiter,istep)) end
                 ΔXₐ       = ◺K♯\Rₐ
-                Newmarkβdecrement!{OX}(o.Xₐ,ΔXₐ ,o.Xdofgr,o.Adofgr,c) # increments without a or b
+                Newmarkβdecrement!{OX}(Xₐ,ΔXₐ ,o.Xdofgr,o.Adofgr,c) # increments without a or b
 
                 # time-integrate total gradient and Hessian of L wrt A
 
@@ -204,33 +238,21 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;iAiter,verbose,kwargs...) 
                 o.Qa         .+= La[1]             # this is gradient of cost over time Δt
                 o.Qaa        .+= Laa[1,1]
                 for idx ∈ 1:OX+1
-                    o.Qa     .+=               Lx[     idx] ∘₁ o.Xₐ[idx]
-                    o.Qaa    .+=               Lax[1  ,idx] ∘₁ o.Xₐ[idx]
-                    o.Qaa    .+= o.Xₐ[idx]' ∘₁ Lax[1  ,idx]'  
+                    o.Qa     .+=             Lx[     idx] ∘₁ Xₐ[idx]
+                    o.Qaa    .+=             Lax[1  ,idx] ∘₁ Xₐ[idx]
+                    o.Qaa    .+= Xₐ[idx]' ∘₁ Lax[1  ,idx]'  
                     for jdx ∈ 1:OX+1  
-                        o.Qaa.+= o.Xₐ[idx]' ∘₁ Lxx[idx,jdx] ∘₁ o.Xₐ[jdx] 
+                        o.Qaa.+= Xₐ[idx]' ∘₁ Lxx[idx,jdx] ∘₁ Xₐ[jdx] 
                     end
                 end
             end
         end
+        oldstate = newstate
     end # istep
-    for istep = 1:2
-        println("218: states[isweep=$(o.isweep)][istep=$istep]")
-        state_memory(o.states[istep])
-    end
-
 end # sweep and A-sensitivity
 
 
 ### The solver
-
-#=
-REPRISE
-1) audit memory layout of `state`
-2) am I incrementing A at all? Check what line 317 does
-=#
-
-
 
 """
 	SweepXA
@@ -288,12 +310,13 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
                maxAiter::ℤ=50,maxΔa::ℝ=1e-5,maxLa::ℝ=∞,multithread=true) where{STATE<:State,SWEEP<:Sweep}
 
     cΔA²,cLa²                      = maxΔa^2,maxLa^2
-    sweepdata,pstate[],scheduler   = makeSweepData(initialstates,sweeps)
+    sweepdata,states,scheduler     = makeSweepData(initialstates,sweeps)
     o1                             = sweepdata[1].data
+    pstate[]                       = states
 
-    nAdof            = getndof(o1.Adofgr)
-    Qa               = 𝕣1(undef,nAdof      )
-    Qaa              = 𝕣2(undef,nAdof,nAdof)
+    nAdof                          = getndof(o1.Adofgr)
+    Qa                             = 𝕣1(undef,nAdof      )
+    Qaa                            = 𝕣2(undef,nAdof,nAdof)
 
     local  ΔA, cAiter   # declare variables to be local to the present scope, i.e. scope the function.  
                         # This way we can initialise within a loop, but have a variable that exists at next iter/step or even after the loop
@@ -309,12 +332,12 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
         Qaa              .= o1.outA.L2[ind.A,ind.A][1,1] 
 
         mode = multithread==true ? :parallel : :sequential
-        run_all_jobs!{mode}((;Qa,Qaa),sweep!,addQa!,sweepdata,scheduler,false,(;dbg...,solver=:SweepXA,phase=:fixedAcost,iAiter);iAiter,verbose) 
+        run_all_jobs!{mode}((;Qa,Qaa),sweep!,addQa!,sweepdata,scheduler,false,(;dbg...,solver=:SweepXA,phase=:fixedAcost,iAiter);states,iAiter,verbose) 
 
         try ΔA   = Qaa\Qa
         catch;     muscadeerror(@sprintf("matrix factorization failed at A-update, iAiter=%i",iAiter)) end
 
-        decrement!(o1.states[1],1,ΔA,o1.Adofgr) # only once, as all A are ===
+        decrement!(states[1][1],1,ΔA,o1.Adofgr) # only once, as all A are ===
 
 
         # Aiter convergence
@@ -327,14 +350,8 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
         iAiter==maxAiter && muscadeerror(@sprintf("no convergence of SweepXA after %3d A-iterations |ΔA|=%g / %g, |La|=%g / %g",iAiter,√(ΔA²),maxΔa,√(La²)^2,maxLa))
         cAiter = iAiter
 
-        # # reset state to initial conditions for a new step-sweep
-        # for sweepdataᵢ∈sweepdata
-        #     reset!(sweepdataᵢ.data.states[1],sweepdataᵢ.data.initialstate)
-        # end
     end # iAiter
-    verbose && @printf "\n    nel=%d, nXdof=%d, nAdof=%d, nstep=%d, ΣnXiter=%d, mean(nXiter)=%d\n" getnele(o.model) getndof(o.Xdofgr) getndof(o.Adofgr) length(o.time) o.cXiter[] o.cXiter[]/length(o.time)/cAiter
-
-
+    #verbose && @printf "\n    nel=%d, nXdof=%d, nAdof=%d, nstep=%d, ΣnXiter=%d, mean(nXiter)=%d\n" getnele(o1.model) getndof(o1.Xdofgr) getndof(o1.Adofgr) length(o1.time) o.cXiter[] o.cXiter[]/length(o.time)/cAiter
 
     return
 end # solve

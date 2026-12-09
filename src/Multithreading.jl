@@ -69,7 +69,7 @@ end
 """
     run_all_jobs!{:parallel}(execute!,jobs,scheduler;nworker=nthreads(),verbose=true) 
 
-Calls `execute!(jobs[i],error_ch)` for all `i`, where `execute!` and `jobs` are user-defined, 
+Calls `execute!(jobs[i],error_ch,dbg;kwargs...)` for all `i`, where `execute!` and `jobs` are user-defined, 
 accounting for dependencies between jobs defined by `scheduler`.
 
 `scheduler` must implement `next(scheduler)` which returns the index of a job ready for execution
