@@ -84,11 +84,11 @@ module Muscade
     include("SweepX.jl")
     export SweepX
 
-    include("SweepXA.jl")
-    export SweepXA,Sweep
-
     include("DirectXUA.jl")
     export DirectXUA
+
+    include("SweepXA.jl")
+    export SweepXA,Sweep
 
     include("EigX.jl")
     export EigX,increment
