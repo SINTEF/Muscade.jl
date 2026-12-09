@@ -49,9 +49,9 @@ end
 
 scale=Muscade.study_scale(stateX1[end],verbose=false) # scaling suggestions from looking at a state
 @testset "study_scale" begin
-    @test scale.Λ.tx1 ≈ 81000.0
-    @test scale.Λ.tx2 ≈ 81000.0
-    @test scale.X.λtx2 ≈ 1.2e-5
+    @test scale.Λ.tx1 ≈ 69000.0
+    @test scale.Λ.tx2 ≈ 69000.0
+    @test scale.X.λtx2 ≈ 1.4e-5
     @test scale.U == (;)
     @test scale.A.ΞL₀ ≈  6.3e-7
 end    

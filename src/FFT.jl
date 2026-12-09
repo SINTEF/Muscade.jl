@@ -65,9 +65,6 @@ function basic_fft!(A::AbstractVector{Complex{R}},brp,p,z) where{R<:Real}   # Wi
                 if mod(j,1024) == 15  # once in a while, renormalize ω 
                     ω             *= (3-ℜ(ω)^2-ℑ(ω)^2)/2  # but do so fast, do it using a 1st order Taylor expansion at 1 of of 1/|ω|
                 end
-                iω=abs(Int64(round(imag(log(ω))/2π*2^p)))
-                zz= (s-j)*2^(p-1-s) # +2^(p-1)
-                @show s,k,j,iω,zz,iω-zz
             end
         end
         m                         *= 2
