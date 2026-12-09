@@ -67,9 +67,9 @@ function solve(::Type{FreqXU{OX,OU}},pstate,verbose::𝕓,dbg;
     IA                    = 0
 
     # State storage
-    S                     = State{1,3,3,Nothing}
+    S                     = State{1,OX+1,OU+1,Nothing}
     pstate[] = state      = Vector{S}(undef,nstep)                                                                           
-    stateᵣ                = State{1,3,3}(copy(linearisationstate,time=tᵣ))   
+    stateᵣ                = State{1,OX+1,OU+1}(copy(linearisationstate,time=tᵣ))   
 
     # Prepare assembler
     verbose && @printf("    Preparing assembler\n")

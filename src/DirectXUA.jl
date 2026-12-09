@@ -123,10 +123,10 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
     elseif mission==:vectors      P=0
     end
     if NDA == 1
-        _,_,(∂X,∂U,∂A) = variate{1}((X,U,A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A)) 
+        _,_,(∂X,∂U,∂A) = variate{1}((X[1:NDX],U[1:NDU],A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A)) 
         R,FB     = getresidual(eleobj, ∂X,∂U,∂A,t,SP,dbg) 
     else
-        _,_,(∂X,∂U)   = variate{1}((X,U ),scale=(AllElements(scale.X),AllElements(scale.U)))
+        _,_,(∂X,∂U)   = variate{1}((X[1:NDX],U[1:NDU] ),scale=(AllElements(scale.X),AllElements(scale.U)))
         R,FB     = getresidual(eleobj, ∂X,∂U,  A,t,SP,dbg)
     end        
     ndof   = (Nx, Nx, Nu, Na)
@@ -144,7 +144,7 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
             isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele,R,iλ,iβ;Δt)
             isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele,R,iλ,iβ;Δt)
         end
-    end 
+    end
 end
 struct   DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA} end
 function DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA}(out,asm,L,iele,Δt,class=λxua) where{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA}
@@ -184,10 +184,10 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
     elseif mission==:vectors      P=1
     end
     if NDA == 1   
-        _,_,(∂Λ,∂X,∂U,∂A) = variate{P}((Λ[1],X,U,A),scale=(scale.Λ,AllElements(scale.X),AllElements(scale.U),scale.A))
+        _,_,(∂Λ,∂X,∂U,∂A) = variate{P}((Λ[1],X[1:NDX],U[1:NDU],A),scale=(scale.Λ,AllElements(scale.X),AllElements(scale.U),scale.A))
         L,FB              = getlagrangian(eleobj, ∂Λ,∂X,∂U,∂A,t,SP,dbg)
     else
-        _,_,(∂Λ,∂X,∂U)  = variate{P}((Λ[1],X,U),scale=(scale.Λ,AllElements(scale.X),AllElements(scale.U)))
+        _,_,(∂Λ,∂X,∂U)  = variate{P}((Λ[1],X[1:NDX],U[1:NDU]),scale=(scale.Λ,AllElements(scale.X),AllElements(scale.U)))
         L,FB            = getlagrangian(eleobj, ∂Λ,∂X,∂U,A  ,t,SP,dbg)
     end
     DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA}(out,asm,L,iele,Δt)
@@ -215,19 +215,19 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,o:
         L                   = ∂ℝ{2,N∂}(∂ℝ{1,N∂}(0.))
     elseif mission==:vectors      
         P                   = 1
-        R                   = MVector{Nx,𝕣}(undef)
+        R                   = MVector{Nx,∂ℝ{1,N∂,𝕣}}(undef)
         L                   = ∂ℝ{1,N∂}(0.)
     end
 
     if     NDA == 1  
         class            = xua
-        _,_,(∂X,∂U,∂A)   = variate{1}((X,U,A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A))
+        _,_,(∂X,∂U,∂A)   = variate{1}((X[1:NDX],U[1:NDU],A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A))
         ∂eX              = getsomedofs(∂X,ieX) 
         ∂eU              = getsomedofs(∂U,ieU) 
         R[ieX],FB,eleres = getresidual(o.eleobj, ∂eX,∂eU,∂A,t,SP,(dbg...,via=:ElementDofAndCoonstraintAccelerator),o.req.eleres)  
     elseif NDA == 0
         class            = xu
-        _,_,(∂X,∂U)      = variate{1}((X,U  ),scale=(AllElements(scale.X),AllElements(scale.U)        ))
+        _,_,(∂X,∂U)      = variate{1}((X[1:NDX],U[1:NDU]  ),scale=(AllElements(scale.X),AllElements(scale.U)        ))
         ∂eX              = getsomedofs(∂X,ieX) 
         ∂eU              = getsomedofs(∂U,ieU) 
         R[ieX],FB,eleres = getresidual(o.eleobj, ∂eX,∂eU, A,t,SP,(dbg...,via=:ElementDofAndConstraintAccelerator),o.req.eleres)  
