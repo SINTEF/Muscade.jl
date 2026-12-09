@@ -37,8 +37,8 @@ mesh    = hcat(nodid[1:nnodd-1],nodid[2:nnodd])
 eleid   = addelement!(model, EulerBeam3D, mesh; mat);
 
 # Enforce boundary conditions and planar motions
-[addelement!(model,Hold,[nodid[1]]  ;field)         for field∈[:t1,:t2,:t3,:r1]];
-[addelement!(model,Hold,[nodid[nnodd]]  ;field)    for field∈[:t1, :t2,:t3,:r1]];
+[addelement!(model,Hold,[nodid[1]]      ;field)     for field∈[:t1,:t2,:t3,:r1]];
+[addelement!(model,Hold,[nodid[nnodd]]  ;field)     for field∈[:t1,:t2,:t3,:r1]];
 [addelement!(model,Hold,[nodid[i]] ;field=:t3)      for i in 2:nnodd-1];
 
 # Loading of the beam
@@ -46,8 +46,8 @@ eleid   = addelement!(model, EulerBeam3D, mesh; mat);
 
 initialstate    = initialize!(model; time=-0.001);
 
-# Solve eigenvalue problem
-eigsd = solve(EigX{ℝ}; linearisationstate=initialstate, nmod=15);
+#src # Solve eigenvalue problem
+#src eigsd = solve(EigX{ℝ}; linearisationstate=initialstate, nmod=15);
 
 # Solving direct problem in time-domain
 state           = solve(SweepX{2};initialstate,time=timed,verbose=false);
@@ -88,15 +88,23 @@ field           = beamfield(state, model, nodid, eleid)
 #src     κ_obs[]   = [field(s, t)[3][2] for s in sgrid]      
 #src end
 
-# Prepare inverse model
+## Prepare inverse model
 Δt      = 0.003          
 p       = 7
 timei    = 0.:Δt:(2^p-1)*Δt
 nel     = 60
 nnod    = nel+1
-σκ = 1e-4; elementsWithStrainGauges     = 5:3:nnod-1;         
-σx = 1e-3; nodesWithPositionMeasurements= 2:20:nnod-1;        
+
+# The following works with both FreqXU and DirectXU
+σκ = 1e-4; elementsWithStrainGauges     = []
+σx = 1e-4; nodesWithPositionMeasurements= 2:1:nnod-1;
 σa = 1e-6; nodesWithAccelerometers      = [];                 
+
+# The following works with DirectXU only
+# σκ = 1e-4; elementsWithStrainGauges     = 5:3:nnod-1;         
+# σx = 1e-3; nodesWithPositionMeasurements= 2:20:nnod-1;        
+# σa = 1e-6; nodesWithAccelerometers      = [];                 
+
 
 model_inv   = Model(:InverseModel)
 nodid       = addnode!(model_inv, hcat((0:L/(nnod-1):L),zeros(Float64,nnod,2)))
@@ -140,11 +148,11 @@ end
 
 initialstate_inv    = initialize!(model_inv;time=0.);
 
-# Sanity check: verification that eigenvalues are the same for the direct and inverse model.
-eigs = solve(EigX{ℝ}; linearisationstate=initialstate_inv, nmod=15);
-print("Maximum deviation of eigenfrequency (for the 15 first modes): ")
-print(maximum(abs.((eigs.ω-eigsd.ω)./eigsd.ω*100)))
-println(" %")
+#src # Sanity check: verification that eigenvalues are the same for the direct and inverse model.
+#src eigs = solve(EigX{ℝ}; linearisationstate=initialstate_inv, nmod=15);
+#src print("Maximum deviation of eigenfrequency (for the 15 first modes): ")
+#src print(maximum(abs.((eigs.ω-eigsd.ω)./eigsd.ω*100)))
+#src println(" %")
 #src eigs = solve(EigX{ℂ}; linearisationstate=initialstate_inv, nmod=15);
 #src eigs = solve(EigX{:fullℝ}; linearisationstate=initialstate_inv);
 
@@ -158,16 +166,21 @@ println(" %")
 #src  eigincXU          = solve(EigXU{2,0};Δω=0.01, p=8, nmod=10,linearisationstate=initialstate_inv,verbose=true,tol=1e-20,σₓᵤ)
 #src  Muscade.GUI(initialstate_inv,eigincXU)
 
-# DirectXUA analysis
-stateXU         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[timei],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20);
-#src stateXU         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.);
+# DirectXU and FreqXU analyses
+stateDirectXU         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[timei],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20)[1];
+stateFreqXU         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.);
+
+# Gather results
+U_t_inv_FreqXU      = getdof(stateFreqXU,   field=:t2, class=:U)*nnod/nnodd;
+U_t_inv_DirectXU    = getdof(stateDirectXU, field=:t2, class=:U)*nnod/nnodd;
+y_inv_FreqXU        = getdof(stateFreqXU;   field=:t2, nodID=nodid)/maxNegativeDisp; 
+y_inv_DirectXU      = getdof(stateDirectXU; field=:t2, nodID=nodid)/maxNegativeDisp;
 
 # Compare direct vs inverse solutions at a few time snapshots
 # Note: when it will be possible to extract results from ElementCostAndConstraint, use field(⋅,⋅) for both direct and inverse solution. 
 sgrid   = range(0, L, length=200)     
 s_inv   = range(0, L, length=nnod)    
-snapshots = 1:length(timei)÷15:length(timei)
-U_t_inv = getdof(stateXU[1],field=:t2,class=:U)*nnod/nnodd;
+snapshots = 1:length(timei)÷10:length(timei)
 
 # Show actual and estimated displacements (black) and forces (red).
 # The ligher curve corresponds to the actual quantities, while the darker ones correspond to the estimated quantities.
@@ -175,14 +188,18 @@ fig = Figure(size = (1600, 400))
 for (axId, idx) in enumerate(snapshots)
     t = timei[idx]
     ax = Axis(fig[1, axId]; title = @sprintf("t = %.3f s", t))
-    y_inv = getdof(stateXU[1][idx]; field=:t2, nodID=nodid)/maxNegativeDisp    
-    lines!(ax,[0,0],[0,L],color=:grey)
-    lines!(ax, [field(s, t)[1][2] for s in sgrid]/maxNegativeDisp, sgrid;   color=(:black,0.5))
-    lines!(ax, y_inv, range(0, L, length=nnod);                             color=:black)
-    lines!(ax, NodalImpulse.(t, 2:nnodd-1)/abs(F), (2:nnodd-1)*L/nnodd;     color=(:red,0.5))
-    lines!(ax,  U_t_inv[:,idx]/abs(F), (2:nnod-1)*L/nnod;                   color=:red)
-    ylims!(ax, [0 L])
-    xlims!(ax, [-1,1])
+    lines!(ax,  [0,0],[0,L],color=:grey)
+    # Displacements
+    lines!(ax,  [field(s, t)[1][2] for s in sgrid]/maxNegativeDisp, sgrid;  color=(:black,0.5))
+    lines!(ax,  y_inv_DirectXU[:,idx], range(0, L, length=nnod);            color=:black)
+    lines!(ax,  y_inv_FreqXU[:,idx], range(0, L, length=nnod);              color=:black,linestyle=:dash)
+    # Forces
+    lines!(ax,  NodalImpulse.(t, 2:nnodd-1)/abs(F), (2:nnodd-1)*L/nnodd;    color=(:red,0.5))
+    lines!(ax,  U_t_inv_FreqXU[:,idx]/abs(F), (2:nnod-1)*L/nnod;            color=:red,linestyle=:dash)
+    lines!(ax,  U_t_inv_DirectXU[:,idx]/abs(F), (2:nnod-1)*L/nnod;          color=:red)
+    # Decoration   
+    ylims!(ax,  [0 L])
+    xlims!(ax,  [-1,1])
     hidedecorations!(ax; label=false); 
     hidespines!(ax);     
     ax.xreversed[] = true
