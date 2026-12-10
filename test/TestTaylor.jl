@@ -256,3 +256,17 @@ end
 end
 
 end # module
+
+# # Performance test, and comparison between :direct and :chainrule approaches
+# N = 12
+# x = SVector{N,𝕣}(1:N)
+# X = revariate{2}(x)
+# i = SVector(1,2,3)
+# v = X[i]
+# # Select either
+# apply = Muscade.apply{:chainrule}
+# # or: 
+# # apply = Muscade.apply{:direct}
+# # Then benchmark the call to: 
+# apply(Toolbox.Rodrigues,v)
+

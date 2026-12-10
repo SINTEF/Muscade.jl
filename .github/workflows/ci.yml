@@ -4,9 +4,11 @@ on:
     branches:
       - main
       - dev
-      - re-arch
     tags: '*'
-  pull_request:  
+  pull_request:
+    branches:
+      - main
+      - dev  
 env:
   JULIA_NUM_THREADS: 2
 jobs:

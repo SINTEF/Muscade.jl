@@ -4,7 +4,7 @@ muscade     = normpath(joinpath(docs,".."))
 docsrc      = joinpath(docs,"src")
 
 analysisExampleSrc(ex) = normpath(joinpath(docs,"..","examples",ex))
-analysisExamples    = ["StaticBeamAnalysis","ModalBeamAnalysis","DynamicBeamAnalysis","DecayAnalysis","TuningFork"]
+analysisExamples    = ["StaticBeamAnalysis","ModalBeamAnalysis","DynamicBeamAnalysis","DecayAnalysis","LoadEstimationBeam","TuningFork"]
 
 elementExampleSrc(ex) = normpath(joinpath(docs,"..","toolbox",ex))
 elementExamples    =  ["DryFriction","BarElement","BeamElement"]
@@ -49,6 +49,7 @@ makedocs(sitename ="Muscade.jl",
         modules   = [Muscade, Muscade.Toolbox],
         doctest   = false,
         format    = Documenter.HTML(    prettyurls          = false,
+                                        collapselevel = 1,
                                         sidebar_sitename    = false,
                                         size_threshold_warn = 256*1024,
                                         # example_size_threshold = nothing,                 

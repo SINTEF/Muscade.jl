@@ -1,3 +1,5 @@
+# /!\ This element is not tested, nor included in the toolbox yet /!\ 
+
 include("Rotations.jl")
 using StaticArrays, LinearAlgebra
 using Muscade
