@@ -44,24 +44,6 @@ function getdof(state::Vector{S};class::Symbol=:X,field::Symbol,nodID::Vector{No
     end
     return dofres
 end
-"""
-    state = setdof!(state,value        ;[class=:X],field=:somefield,                  [order=0])
-    state = setdof!(state,value::Vector;[class=:X],field=:somefield,nodID=[nodids...],[order=0])
-
-Set the value of dofs of the same class and field, at various nodes and for various states.
-There are two methods:
-1. A single `value` is applied to all relevant nodes in the model
-2. `value` and `nodID` are vectors of the same lengths, and each element in `value` is applied to the corresponding node.
-
-`setdof!` is peculiar in that it modifies its input `state` variable, but must be used as a function. A call like
-`stateout = setdof!(statein,value;class=:X,field=:somefield,order=1)`
-can turn out in two ways:
-If the `state` already stores derivatives in `X` to order 1, then `statein` is mutated and `statein===stateout`.
-Otherwise, `statein` is unchanged, `stateout` is a new object, sharing as much memory as possible with `statein`.
-To avoid confusion, always use the syntax shown above.
-
-See also: [`getresult`](@ref), [`addnode!`](@ref), [`solve`](@ref)
-"""
 function setdof!(state::State,dofval::𝕣1;class::Symbol=:X,field::Symbol,nodID::Vector{NodID},order::ℤ=0)
     class ∈ [:Λ,:X,:U,:A] || muscadeerror(sprintf("Unknown dof class %s",class))
     c     = class==:Λ ? :X : class
@@ -126,6 +108,35 @@ function setdof!(state::State,dofval::𝕣;class::Symbol=:X,field::Symbol,order:
     end
     return state
 end
+
+"""
+    @setdof!(state,value        ;[class=:X],field=:somefield,                  [order=0])
+    @setdof!(state,value::Vector;[class=:X],field=:somefield,nodID=[nodids...],[order=0])
+
+Set the value of dofs of the same class and field, at various nodes and for various states.
+There are two methods:
+1. A single `value` is applied to all relevant nodes in the model
+2. `value` and `nodID` are vectors of the same lengths, and each element in `value` is applied to the corresponding node.
+
+See also: [`getresult`](@ref), [`addnode!`](@ref), [`solve`](@ref)
+"""
+macro setdof!(args...) # Mistral
+    kws = Any[]
+    pos = Any[]
+    for arg in args
+        if arg isa Expr && arg.head === :parameters
+            append!(kws, arg.args)      # from @f(a, b; c=1, d=2) or @f(a, b; c, d)
+        elseif arg isa Expr && arg.head === :(=)
+            push!(kws, arg)             # from @f(a, b, c=1, d=2)
+        else
+            push!(pos, arg)
+        end
+    end
+    a, b = pos
+    isempty(kws) ? esc(:($a = Muscade.setdof!($a, $b           ))) :
+                   esc(:($a = Muscade.setdof!($a, $b; $(kws...))))
+end
+
 # Elemental results
 
 function extractkernel!(iele::AbstractVector{𝕫},eleobj::Vector{E},dis::EletypDisassembler,state::Vector{S},dbg,req) where{E,S<:State}# typestable kernel

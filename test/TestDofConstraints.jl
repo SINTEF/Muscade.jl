@@ -14,15 +14,15 @@ SP0 = (γ=0.,)
 #---------------------------------------------------------
 
 @functor with() g(x,t)     = SVector(.3x[1] + .4x[2])
-Xctc       = Muscade.Muscade.variate_{1,3}(SVector{3}(10.,4,-3)) # contact
-Xgap       = Muscade.Muscade.variate_{1,3}(SVector{3}(10.,4,3))  # gap
+Xctc       = Muscade.variate_{1,3}(SVector{3}(10.,4,-3)) # contact
+Xgap       = Muscade.variate_{1,3}(SVector{3}(10.,4,3))  # gap
 U          = SVector{0,𝕣}()
 A          = SVector{0,𝕣}()
 C          = Muscade.DofConstraint{:X,    1 ,2 ,0 ,0 ,(1,) ,(:λ,) ,(1,1),(:t1,:t2),()   ,()    ,()   ,()    }
 #                    DofConstraint{λclass,Nλ,Nx,Nu,Na,λinod,λfield,xinod,xfield   ,uinod,ufield,ainod,afield}(g,mode)
 
 @testset "X equal contact" begin
-    c     = C(g,equal)
+    c     = C(g,Muscade.equal)
     r,FB  = Muscade.residual(c, (Xctc,),(U,),A, t,SP1,dbg)
     R,R∂X = Muscade.value_∂{1,3}(r)
     @test Muscade.doflist(typeof(c)) == (inod = (1, 1, 1), class = (:X, :X, :X), field = (:λ, :t1, :t2))
@@ -31,7 +31,7 @@ C          = Muscade.DofConstraint{:X,    1 ,2 ,0 ,0 ,(1,) ,(:λ,) ,(1,1),(:t1,:
 end
 
 @testset "X equal gap" begin
-    c     = C(g,equal)
+    c     = C(g,Muscade.equal)
     r,FB  = Muscade.residual(c, (Xgap,),(U,),A, t,SP1,dbg)
     R,R∂X = Muscade.value_∂{1,3}(r)
     @test R   ≈ [-2.4,-3, -4 ]
@@ -39,7 +39,7 @@ end
 end
 
 @testset "X off" begin
-    c     = C(g,off)
+    c     = C(g,Muscade.off)
     r,FB  = Muscade.residual(c, (Xctc,),(U,),A, t,SP1,dbg)
     R,R∂X = Muscade.value_∂{1,3}(r)
     @test R   ≈ [-10,0,0]
@@ -47,7 +47,7 @@ end
 end
 
 @testset "X positive contact" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB  = Muscade.residual(c, (Xctc,),(U,),A, t,SP1,dbg)
     R,R∂X = Muscade.value_∂{1,3}(r)
     @test R   ≈ [1.,-3.0, -4.0] 
@@ -55,7 +55,7 @@ end
 end
 
 @testset "X positive gap" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB  = Muscade.residual(c, (Xgap,),(U,),A, t,SP1,dbg)
     R,R∂X = Muscade.value_∂{1,3}(r)
     @test R   ≈ [-23.,-3.0, -4.0]
@@ -63,7 +63,7 @@ end
 end
 
 @testset "X positive contact γ==0" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB = Muscade.residual(c, (Xctc,),(U,),A, t,SP0,dbg)
     R,R∂X = Muscade.value_∂{1,3}(r)
     @test R   ≈ [0,-3,-4]
@@ -71,7 +71,7 @@ end
 end
 
 @testset "X positive gap  γ==0" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB  = Muscade.residual(c, (Xgap,),(U,),A, t,SP0,dbg)
     R,R∂X = Muscade.value_∂{1,3}(r)
     @test R   ≈ [-24.,-3.0, -4.0]
@@ -89,7 +89,7 @@ A          = SVector{0,𝕣}()
 C          = Muscade.DofConstraint{:X,    2 ,2 ,0 ,0 ,(1,1) ,(:λ1,:λ2) ,(1,1),(:t1,:t2),()   ,()    ,()   ,()    }
 #                    DofConstraint{λclass,Nλ,Nx,Nu,Na,λinod,λfield     ,xinod,xfield   ,uinod,ufield,ainod,afield}(g,mode)
 
-c     = C(g,equal)
+c     = C(g,Muscade.equal)
 r,FB  = Muscade.residual(c, (Xctc,),(U,),A, t,SP0,dbg)
 R,R∂X = Muscade.value_∂{1,4}(r)
 @testset "X equal multiple" begin
@@ -101,7 +101,7 @@ R,R∂X = Muscade.value_∂{1,4}(r)
                   -0.0 -1.0 -0.0 -0.0]
 end
 
-c     = C(g,positive)
+c     = C(g,Muscade.positive)
 r,FB  = Muscade.residual(c, (Xctc,),(U,),A, t,SP0,dbg)
 R,R∂X = Muscade.value_∂{1,4}(r)
 @testset "X positive contact multiple" begin
@@ -113,7 +113,7 @@ R,R∂X = Muscade.value_∂{1,4}(r)
                   -0.0 -1.0  -0.0 -0.0]
 end
 
-c     = C(g,positive)
+c     = C(g,Muscade.positive)
 r,FB  = Muscade.residual(c, (Xgap,),(U,),A, t,SP0,dbg)
 R,R∂X = Muscade.value_∂{1,4}(r)
 @testset "X positive gap multiple" begin
@@ -125,7 +125,7 @@ R,R∂X = Muscade.value_∂{1,4}(r)
                   -0.0 -1.0 -0.0 -0.0] 
 end
 
-c     = C(g,off)
+c     = C(g,Muscade.off)
 r,FB  = Muscade.residual(c, (Xgap,),(U,),A, t,SP0,dbg)
 R,R∂X = Muscade.value_∂{1,4}(r)
 @testset "X off multiple" begin
@@ -149,7 +149,7 @@ C          = Muscade.DofConstraint{:U,    1, 0 ,2 ,0 ,(1,) ,(:λ,) ,()   ,()    
 #                    DofConstraint{λclass,Nλ,Nx,Nu,Na,λinod,λfield,xinod,xfield   ,uinod,ufield   ,ainod,afield}(g,mode)
 
 @testset "U equal contact" begin
-    c     = C(g,equal)
+    c     = C(g,Muscade.equal)
     r,FB  = Muscade.lagrangian(c, Λ,(X,),(Uctc,),A, t,SP1,dbg)
     R,R∂U = Muscade.value_∂{1,3}(Muscade.∂{2,3}(r))
     @test Muscade.doflist(typeof(c)) == (inod = (1, 1, 1), class = (:U, :U, :U), field = (:λ, :t1, :t2))
@@ -158,7 +158,7 @@ C          = Muscade.DofConstraint{:U,    1, 0 ,2 ,0 ,(1,) ,(:λ,) ,()   ,()    
 end
 
 @testset "U equal gap" begin
-    c     = C(g,equal)
+    c     = C(g,Muscade.equal)
     r,FB  = Muscade.lagrangian(c, Λ,(X,),(Ugap,),A, t,SP1,dbg)
     R,R∂U = Muscade.value_∂{1,3}(Muscade.∂{2,3}(r))
     @test R   ≈ [-2.4,-3, -4]
@@ -166,7 +166,7 @@ end
 end
 
 @testset "U off" begin
-    c     = C(g,off)
+    c     = C(g,Muscade.off)
     r,FB  = Muscade.lagrangian(c, Λ,(X,),(Uctc,),A, t,SP1,dbg)
     R,R∂U = Muscade.value_∂{1,3}(Muscade.∂{2,3}(r))
     @test R   ≈ [-10,0,0]
@@ -174,7 +174,7 @@ end
 end
 
 @testset "U positive contact" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB  = Muscade.lagrangian(c, Λ,(X,),(Uctc,),A, t,SP1,dbg)
     @show typeof(r)
     R,R∂U = Muscade.value_∂{1,3}(Muscade.∂{2,3}(r))
@@ -184,7 +184,7 @@ end
 end
 
 @testset "U positive gap" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB  = Muscade.lagrangian(c, Λ,(X,),(Ugap,),A, t,SP1,dbg)
     R,R∂U = Muscade.value_∂{1,3}(Muscade.∂{2,3}(r))
     @test R   ≈ [-23.,-3.0, -4.0 ]
@@ -192,7 +192,7 @@ end
 end
 
 @testset "U positive contact γ==0" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB  = Muscade.lagrangian(c, Λ,(X,),(Uctc,),A, t,SP0,dbg)
     R,R∂U = Muscade.value_∂{1,3}(Muscade.∂{2,3}(r))
     @test R   ≈ [0,-3,-4]
@@ -200,7 +200,7 @@ end
 end
 
 @testset "U positive gap  γ==0" begin
-    c     = C(g,positive)
+    c     = C(g,Muscade.positive)
     r,FB  = Muscade.lagrangian(c, Λ,(X,),(Ugap,),A, t,SP0,dbg)
     R,R∂U = Muscade.value_∂{1,3}(Muscade.∂{2,3}(r))
     @test R   ≈ [-24.,-3.0, -4.0]
@@ -218,12 +218,12 @@ end
 
 model           = Model(:TestModel)
 n1              = addnode!(model,𝕣[0,0]) 
-e1              = addelement!(model,DofConstraint,[n1],λclass=:X, λinod=(1,),λfield=(:λ1,), xinod=(1,1),xfield=(:t1,:t2), gap=g1,mode=positive)
-e2              = addelement!(model,DofConstraint,[n1],λclass=:X, λinod=(1,),λfield=(:λ2,), xinod=(1,1),xfield=(:t1,:t2), gap=g2,mode=positive)
+e1              = addelement!(model,DofConstraint,[n1],λclass=:X, λinod=(1,),λfield=(:λ1,), xinod=(1,1),xfield=(:t1,:t2), gap=g1,mode=Muscade.positive)
+e2              = addelement!(model,DofConstraint,[n1],λclass=:X, λinod=(1,),λfield=(:λ2,), xinod=(1,1),xfield=(:t1,:t2), gap=g2,mode=Muscade.positive)
 e3              = addelement!(model,DofLoad      ,[n1],field=:t2,value=gravity)
 initialstate    = initialize!(model)
-initialstate    = setdof!(initialstate,1.;field=:λ1)
-initialstate    = setdof!(initialstate,1.;field=:λ2)
+@setdof!(initialstate,1.;field=:λ1)
+@setdof!(initialstate,1.;field=:λ2)
 state           = solve(SweepX{0};initialstate,time=[0.],verbose=false,silenterror=false) # because there is zero physical stiffness in this model, setting γ0=0 gives singularity if one or more constraint is inactive
 
 @testset "interior point" begin

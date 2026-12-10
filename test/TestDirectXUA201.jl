@@ -21,7 +21,7 @@ osc             = addelement!(model,AdjustableSdofOscillator,[node]; K,C,M)
 
 initialstate    = initialize!(model;time=0.)
 x,x′,x″         = 0.,1.,0.   
-initialstate    = setdof!(initialstate,[x′];field=:tx1,nodID=[node],order=1)  # initial speed
+@setdof!(initialstate,[x′];field=:tx1,nodID=[node],order=1)  # initial speed
 
 state0          = solve(SweepX{2};  initialstate,time= t,verbose=false,catcherror=true)
 xtarget         = getdof(state0;field=:tx1,nodID=[node])
@@ -45,7 +45,8 @@ cC              = addelement!(model,SingleAcost  ,[node];field=:ΞC,            
 
 initialstate    = initialize!(model;time=0.)
 x,x′,x″         = 0.,1.,0.   
-initialstate2    = setdof!(initialstate,[x′];field=:tx1,nodID=[node],order=1)  # initial speed
+initialstate2   = copy(initialstate)
+@setdof!(initialstate2,[x′];field=:tx1,nodID=[node],order=1)  # initial speed
 
 statewrong      = solve(SweepX{2};  initialstate=initialstate2,time= t,verbose=false,catcherror=true)
 state           = solve(DirectXUA{2,0,1};  primerstate=[initialstate],time= [t],verbose=false,catcherror=true,maxiter=50,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)

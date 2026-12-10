@@ -20,12 +20,14 @@ initialstatetarget    = initialize!(modeltarget;time=0.)
 
 t1              = t
 x,x′,x″         = 0.,1.,0.   
-initialstatetarget1   = setdof!(copy(initialstatetarget),[x′];field=:tx1,nodID=[node],order=1)  # initial speed
+initialstatetarget1   = copy(initialstatetarget)
+@setdof!(initialstatetarget1,[x′];field=:tx1,nodID=[node],order=1)  # initial speed
 statetarget1          = solve(SweepX{ 2};  initialstate=initialstatetarget1,time= t1,verbose=false,catcherror=true)
 
 t2              = t.+12.
 x,x′,x″         = 1.,0.,0.   
-initialstatetarget2   = setdof!(copy(initialstatetarget),[x];field=:tx1,nodID=[node],order=0)  # initial speed
+initialstatetarget2   = copy(initialstatetarget)
+@setdof!(initialstatetarget2,[x];field=:tx1,nodID=[node],order=0)  # initial speed
 statetarget2          = solve(SweepX{ 2};  initialstate=initialstatetarget2,time= t2,verbose=false,catcherror=true)
 
 motion1         = getdof(statetarget1;field=:tx1,nodID=[node])[1,:]
@@ -49,12 +51,14 @@ cX              = addelement!(modeloptim,SingleDofCost,[node];class=:X ,field=:t
 initialstateoptim    = initialize!(modeloptim;time=0.)
 
 x,x′,x″         = 0.,1.,0.   
-initialstateoptim1   = setdof!(copy(initialstateoptim),[x′];field=:tx1,nodID=[node],order=1)  # initial speed
-sweep1          = Sweep{2}(isweep=1,time=t1,dependson=-1,maxXiter=5)
+initialstateoptim1   = copy(initialstateoptim)
+@setdof!(initialstateoptim1,[x′];field=:tx1,nodID=[node],order=1)  # initial speed
+sweep1          = Sweep{2}(time=t1,dependson=-1,maxXiter=5)
 
 x,x′,x″         = 1.,0.,0.   
-initialstateoptim2   = setdof!(copy(initialstateoptim),[x];field=:tx1,nodID=[node],order=0)  # initial position
-sweep2          = Sweep{2}(isweep=2,time=t2,dependson=-2,maxXiter=5)
+initialstateoptim2   = copy(initialstateoptim)
+@setdof!(initialstateoptim2,[x];field=:tx1,nodID=[node],order=0)  # initial position
+sweep2          = Sweep{2}(time=t2,dependson=-2,maxXiter=5)
 
 state           = solve(SweepXA; initialstates=[initialstateoptim1,initialstateoptim2],sweeps=[sweep1,sweep2],
                         verbose=false,catcherror=true,maxAiter=20,maxΔa=1e-10,multithread=true)
@@ -69,7 +73,7 @@ xwrong2         = getdof(statewrong2;field=:tx1,nodID=[node])[1,:]
 xtarget1        = getdof(statetarget1;field=:tx1,nodID=[node])[1,:]
 xtarget2        = getdof(statetarget2;field=:tx1,nodID=[node])[1,:]
 
-# Adjust the damping in the green modeloptim to match the red measurements
+# Mission: Adjust the damping in the green modeloptim to match the red measurements
 # using GLMakie
 # fig       = Figure(size = (1000,800))
 # axeX      = Axis(fig[1,1])

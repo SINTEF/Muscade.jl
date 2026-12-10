@@ -9,7 +9,7 @@ model           = Model(:TestModel)
 node            = addnode!(model,𝕣[])
 ele             = addelement!(model,SdofOscillator,[node], K₁=1.,K₂=.3,C₁=1.,C₂=2.,M₁=3.)
 initialstate    = initialize!(model;time=0.)
-initialstate    = setdof!(initialstate,[1.];field=:tx1,nodID=[node],order=1)                                          
+@setdof!(initialstate,[1.];field=:tx1,nodID=[node],order=1)                                          
 T               = 0.4 *(1:100)
 state           = solve(SweepX{2};  initialstate,time= T,verbose=false,catcherror=true)
 

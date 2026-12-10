@@ -12,7 +12,7 @@ node            = addnode!(model,𝕣[])
 osc             = addelement!(model,AdjustableSdofOscillator,[node]; K,C,M)
 
 initialstate    = initialize!(model;time=0.)
-initialstate    = setdof!(initialstate,[1.];field=:tx1,nodID=[node],order=0)  # initial speed
+@setdof!(initialstate,[1.];field=:tx1,nodID=[node],order=0)  # initial speed
 
 t               = .1:.1:2
 state           = solve(SweepX{1};  initialstate,time=t,maxiter= 5,verbose=false,catcherror=true)

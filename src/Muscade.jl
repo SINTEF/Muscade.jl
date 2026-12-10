@@ -107,7 +107,7 @@ module Muscade
     public SpyAxis
 
     include("Output.jl")
-    export setdof!,getdof,getresult,findlastassigned
+    export @setdof!,getdof,getresult,findlastassigned
 
     include("SelfDraw.jl")
     export draw!,request2draw

@@ -2,7 +2,7 @@
 
 `Muscade.jl` is a Julia package designed to create and solve FEM-constrained optimisation models.
 
-## What are FEM-constrained optimisation problems
+## What are FEM-constrained optimisation problems?
 
 FEM-constrained optimisation problems are optimisation problems that apply equilibrium equations obtained from a finite element method (FEM) as constraints.  Such problems appear in a variety of  industrial and academic applications. 
 - In *mechanical design optimisation*, the design of a structure represented by a FE model is adjusted to withstand some specified loads with minimal material usage. 

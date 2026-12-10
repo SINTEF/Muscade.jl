@@ -60,7 +60,6 @@ See also: [`SweepXA`](@ref)
 """
 
 struct Sweep{OX,N,C}
-    isweep    :: 𝕫
     time      :: 𝕣1
     dependson :: 𝕫 # >0: sweep number <0: initialstate number
     active    :: Functor{N,C}
@@ -71,8 +70,8 @@ struct Sweep{OX,N,C}
     cLλ²      :: 𝕣
 end
 @functor with() evertrue(t)=true
-Sweep{OX}(;isweep::𝕫,time::ℝ1,dependson::𝕫,active::Functor{N,C}=evertrue,maxXiter::𝕫=50,β::𝕣=1/4,γ::𝕣=1/2,maxΔx::𝕣=1e-5,maxLλ::𝕣=∞) where{OX,N,C} = 
-       Sweep{OX,N,C}(isweep,collect(time),dependson,active,maxXiter,β,γ,maxΔx^2,maxLλ^2)
+Sweep{OX}(;time::ℝ1,dependson::𝕫,active::Functor{N,C}=evertrue,maxXiter::𝕫=50,β::𝕣=1/4,γ::𝕣=1/2,maxΔx::𝕣=1e-5,maxLλ::𝕣=∞) where{OX,N,C} = 
+       Sweep{OX,N,C}(collect(time),dependson,active,maxXiter,β,γ,maxΔx^2,maxLλ^2)
 order(::Sweep{OX}) where{OX} = OX
 
 struct SweepData{OX,NDX,N,C,TSP}
@@ -166,10 +165,6 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
     zero!(sweepdata.Qa )
     zero!(sweepdata.Qaa)
 
-    # REPRISE my oldstate / newstate logic is wrong: Xiter 2 linearises at same oldstate as Xiter 1
-    # newstate becomes state, and we assemble at state
-    # oldstate becomes sweepdata.initialstate
-
     for (istep,t)    ∈ enumerate(sweepdata.sweep.time)
         if isready(error_ch)
             verbose && println("Sweep $(sweepdata.isweep) interrupted")
@@ -180,7 +175,6 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
             newstate.X[idx] .= oldstate.X[idx]
         end
 
-       # verbose && @printf "        step %3d\n" istep
         oldt            = oldstate.time
         newt            = newstate.time  
         Δt              = newt-oldt
@@ -193,7 +187,6 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
 
         # step and iterations
 
-     #   verbose && @printf "            Equilibrium iterations\n"
         for iXiter   ∈ 1:sweepdata.sweep.maxXiter
             sweepdata.cXiter[]  += 1
             firstXiter = iXiter==1 
@@ -206,7 +199,6 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
             end catch;    muscadeerror(@sprintf("Newmark-β matrix factorization failed at Aiter %i, sweep %i, step %i, Xiter %i",iAiter,sweepdata.isweep,istep,iXiter)) end
             ΔX       = ◺Lλx\sweepdata.outX.Lλ
             Newmarkβdecrement!{OX}(newstate,ΔX ,sweepdata.Xdofgr,sweepdata.outX.c,firstXiter,sweepdata.buffer...)
-            #@dbg sweepdata.isweep istep iXiter oldstate.time oldstate.Λ oldstate.X oldstate.U newstate.time newstate.Λ newstate.X newstate.U newstate.A
 
             ΔX²,Lλ²  = sum(ΔX.^2),sum(sweepdata.outX.Lλ.^2)
             if ΔX²≤sweepdata.sweep.cΔX² && Lλ²≤sweepdata.sweep.cLλ² 
@@ -217,7 +209,6 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
         end
 
         if sweepdata.sweep.active(t) && istep>1
-       #     verbose && @printf "            Assembling matrices for optimisation phase\n" 
 
             assemble!{:matrices}(sweepdata.outA,sweepdata.asmA,sweepdata.dis,sweepdata.model,newstate,Δt,(;dbg...,solver=:SweepXA,phase=:Asensitivity,iAiter,istep))
             Lx,La,Lxx,Lax,Laa = sweepdata.outA.L1[ind.X], sweepdata.outA.L1[ind.A], sweepdata.outA.L2[ind.X,ind.X], sweepdata.outA.L2[ind.A,ind.X], sweepdata.outA.L2[ind.A,ind.A]
@@ -225,7 +216,6 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
 
             # sensitivity of X to A
 
-      #      verbose && @printf "            Evaluate sensitivity of X to A\n" 
             if istep>1
                 a₁,a₂,a₃,b₁,b₂,b₃  = c.a₁,c.a₂,c.a₃,c.b₁,c.b₂,c.b₃
                 if OX≥2 b₂♯,b₃♯    = b₂/(1-a₂), a₃/(1-a₂)+b₃       end
@@ -249,7 +239,6 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
 
                 # time-integrate total gradient and Hessian of L wrt A
 
-         #       verbose && @printf "            Time-integrate total gradient and Hessian of L wrt A\n" 
                 sweepdata.Qa         .+= La[1]             # this is gradient of cost over time Δt
                 sweepdata.Qaa        .+= Laa[1,1]
                 for idx ∈ 1:OX+1
@@ -273,7 +262,7 @@ end # sweep and A-sensitivity
 	SweepXA
 
 A solver that iterates over the sequence    
-1.  non-linear, time domain solution, time-step by time-step of the the `X`-problem,
+1.  solve a collection of non-linear `X`-problems, using a sweep (solving one time step at a time)
     leaving  `U`-dofs and `A`-dofs unchanged (see [`SweepX`](@ref)).
 2.  adjust `A`-dofs to minimize the total cost of the model.
 until convergence.
@@ -282,11 +271,11 @@ This solver is not suitable to get a numerical solution to shadow measurement da
 (see [`DirectXUA`](@ref) or [`FreqXU`](@ref)).  It is intended as a design optimisation
 tool.
 
-The solver allows to handle multiple load cases. A single `initialstate` is provided.
-The input allows to describe a series of sweeps (essentialy: [`SweepX`](@ref) analyses).
+The solver allows to handle multiple load cases. Inputs include a vector of `initialstates`.
+The input also describes a series of sweeps (essentialy: [`SweepX`](@ref) analyses).
 Each sweep has its own `OX` (see [`SweepX`](@ref)), and an initial state that can be
-either `initialstate`, or the state at the last step of another sweep. These dependencies
-must form a tree structure, cyclic dependencies are an error.
+either an element of `initialstates`, or the state at the last step of another sweep. 
+These dependencies must form a tree structure, cyclic dependencies are an error.
 
 The following is a simple example:
 
@@ -316,7 +305,7 @@ states          = solve(SweepXA;initialstates,sweeps)
 
 A data structure accessed as `state[isweep][istep]`.                        
 
-See also: [`solve`](@ref), [`initialize!`](@ref), [`findlastassigned`](@ref), [`SingleDependencyScheduler`](@ref), [`Sweep`](@ref)    
+See also: [`Sweep`](@ref), [`solve`](@ref), [`initialize!`](@ref), [`findlastassigned`](@ref), [`SingleDependencyScheduler`](@ref)    
 """
 struct                SweepXA <: AbstractSolver end
 function solve(::Type{SweepXA},pstate,verbose,dbg;

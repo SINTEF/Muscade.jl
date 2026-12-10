@@ -24,15 +24,15 @@ eleid       = addelement!(model,EulerBeam3D{true},mesh;mat=mat,orient2=SVector(0
 
 # Static analysis
 state    = initialize!(model);
-setdof!(state,  [0.0150628,  0.00279812,  0.0323863,   0.00527616 ],nodID=nodid[1:nel+1     ]         ,field=:t1)
-setdof!(state,  [0.0118553, -0.0150178 ,  0.0118042,   0.000708444],nodID=nodid[1:nel+1     ]         ,field=:t2)
-setdof!(state,  [-0.000945, -0.00591755,  0.0133323,  -0.0545434  ],nodID=nodid[1:nel+1     ]         ,field=:t3)
-setdof!(state,3*[-0.149568, -0.32468   , -0.385368 ,  -0.369911   ],nodID=nodid[1:nel+1     ]         ,field=:r1)
-setdof!(state,  [0.167858 , 0.310638   ,  0.15357  ,   0.162442   ],nodID=nodid[1:nel+1     ]         ,field=:r2)
-setdof!(state,  [0.0480129,  -0.0636363, -0.596994 ,  -0.149229   ],nodID=nodid[1:nel+1     ]         ,field=:r3)
-setdof!(state,  [0.       ,  0.2        , 0.4                     ],nodID=nodid[nel+2:2nel+1],class=:U,field=:t1)
-setdof!(state,  [0.       ,  0.         , 0.                      ],nodID=nodid[nel+2:2nel+1],class=:U,field=:t2)
-setdof!(state,  [1.       ,  1.3        , 1.6                     ],nodID=nodid[nel+2:2nel+1],class=:U,field=:t3)
+@setdof!(state,  [0.0150628,  0.00279812,  0.0323863,   0.00527616 ],nodID=nodid[1:nel+1     ]         ,field=:t1)
+@setdof!(state,  [0.0118553, -0.0150178 ,  0.0118042,   0.000708444],nodID=nodid[1:nel+1     ]         ,field=:t2)
+@setdof!(state,  [-0.000945, -0.00591755,  0.0133323,  -0.0545434  ],nodID=nodid[1:nel+1     ]         ,field=:t3)
+@setdof!(state,3*[-0.149568, -0.32468   , -0.385368 ,  -0.369911   ],nodID=nodid[1:nel+1     ]         ,field=:r1)
+@setdof!(state,  [0.167858 , 0.310638   ,  0.15357  ,   0.162442   ],nodID=nodid[1:nel+1     ]         ,field=:r2)
+@setdof!(state,  [0.0480129,  -0.0636363, -0.596994 ,  -0.149229   ],nodID=nodid[1:nel+1     ]         ,field=:r3)
+@setdof!(state,  [0.       ,  0.2        , 0.4                     ],nodID=nodid[nel+2:2nel+1],class=:U,field=:t1)
+@setdof!(state,  [0.       ,  0.         , 0.                      ],nodID=nodid[nel+2:2nel+1],class=:U,field=:t2)
+@setdof!(state,  [1.       ,  1.3        , 1.6                     ],nodID=nodid[nel+2:2nel+1],class=:U,field=:t3)
 
 state2 = copy(state)
 state2.X[1] .+= 1.
