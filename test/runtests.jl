@@ -108,5 +108,10 @@ module Runtest
         @testset "TestMultithreading" begin
             include("TestMultithreading.jl")
         end
+
+        @testset "TestOutput" begin
+            include("TestOutput.jl")
+        end
+
     end
 end

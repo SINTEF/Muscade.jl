@@ -62,6 +62,7 @@ sweep2          = Sweep{2}(time=t2,dependson=-2,maxXiter=5)
 
 state           = solve(SweepXA; initialstates=[initialstateoptim1,initialstateoptim2],sweeps=[sweep1,sweep2],
                         verbose=false,catcherror=true,maxAiter=20,maxΔa=1e-10,multithread=true)
+                        
 statewrong1     = solve(SweepX{ 2};  initialstate=initialstateoptim1,time= t1,verbose=false,catcherror=true)
 statewrong2     = solve(SweepX{ 2};  initialstate=initialstateoptim2,time= t2,verbose=false,catcherror=true)
 
@@ -73,17 +74,17 @@ xwrong2         = getdof(statewrong2;field=:tx1,nodID=[node])[1,:]
 xtarget1        = getdof(statetarget1;field=:tx1,nodID=[node])[1,:]
 xtarget2        = getdof(statetarget2;field=:tx1,nodID=[node])[1,:]
 
-# Mission: Adjust the damping in the green modeloptim to match the red measurements
-# using GLMakie
-# fig       = Figure(size = (1000,800))
-# axeX      = Axis(fig[1,1])
-# scatter!(axeX,t1,xtarget1,color=:red)
-# lines!(  axeX,t1,xfitted1,color=:black)
-# lines!(  axeX,t1,xwrong1,color=:lightgreen)
-# scatter!(axeX,t2,xtarget2,color=:red)
-# lines!(  axeX,t2,xfitted2,color=:black)
-# lines!(  axeX,t2,xwrong2,color=:lightgreen)
-# display(fig)
+#Mission: Adjust the damping in the green modeloptim to match the red measurements
+using GLMakie
+fig       = Figure(size = (1000,800))
+axeX      = Axis(fig[1,1])
+scatter!(axeX,t1,xtarget1,color=:red)
+lines!(  axeX,t1,xfitted1,color=:black)
+lines!(  axeX,t1,xwrong1,color=:lightgreen)
+scatter!(axeX,t2,xtarget2,color=:red)
+lines!(  axeX,t2,xfitted2,color=:black)
+lines!(  axeX,t2,xwrong2,color=:lightgreen)
+display(fig)
 
 @testset "StaticX" begin
     @test  A ≈ [log10(0.4)-log10(0.6)] rtol= 1e-8
