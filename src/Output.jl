@@ -120,14 +120,14 @@ There are two methods:
 
 See also: [`getresult`](@ref), [`addnode!`](@ref), [`solve`](@ref)
 """
-macro setdof!(args...) # Mistral
+macro setdof!(args...) # with Mistral
     kws = Any[]
     pos = Any[]
     for arg in args
         if arg isa Expr && arg.head === :parameters
-            append!(kws, arg.args)      # from @f(a, b; c=1, d=2) or @f(a, b; c, d)
+            append!(kws, arg.args)                 # from @setdof!(a, b; c=1, d=2) or @setdof!(a, b; c, d)
         elseif arg isa Expr && arg.head === :(=)
-            push!(kws, arg)             # from @f(a, b, c=1, d=2)
+            push!(kws, Expr(:kw,arg.args...))      # from @setdof!(a, b, c=1, d=2)
         else
             push!(pos, arg)
         end
@@ -136,6 +136,7 @@ macro setdof!(args...) # Mistral
     isempty(kws) ? esc(:($a = Muscade.setdof!($a, $b           ))) :
                    esc(:($a = Muscade.setdof!($a, $b; $(kws...))))
 end
+
 
 # Elemental results
 
