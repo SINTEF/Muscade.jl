@@ -7,26 +7,28 @@ using Muscade.Toolbox
 L   = 10.;  # Length of the beam [m]
 EI = 5e3;   # Bending stiffness [Nm²]
 μ   = 1.;   # Mass per unit length [kg/m]
-Cl  = 5.0;  # Transverse damping coefficient [N/m/(m/s)]
+Cl  = 10.0;  # Transverse damping coefficient [N/m/(m/s)]
 mat         = BeamCrossSection(EA=1e6,EI₂=EI,EI₃=EI,GJ=1e6,μ=μ,ι₁=1.,Cl₂=Cl);
 
-# Direct model
-timed    = 0:0.002:1.0  
+# Direct model (fine mesh and small time step)
+timed    = 0:2e-3:2.0  
 nnodd    = 100+1;
 
 # Impulse wave load: starts/stops at the node located at one and three quarters of the beam, respectively. 
 # The velocity of the wave is set such that the wave propagates over half of the beam in 0.2s. 
-F           = -100.0      # Amplitude of the load [N]
-t_impulse   = 0.05        # Duration of the impulse load at each location [s]
-@functor with(F, t_impulse, nnodd,L) function NodalImpulse(t,n) 
-    if n<nnodd÷4 || n>3*nnodd÷4
-        return 0.
+F           = -100.0        # Amplitude of the load [N]
+t₀          = 0.1           # Start of the impulse [s]
+dᵢ          = 0.05          # Duration of the impulse load at each location [s]
+vel         = (L/2)/0.2     # Propagation velocity of the impulse wave [m/s]
+nodₛ        = nnodd÷4       # Node at which the impulse wave starts
+nodₑ        = 3*nnodd÷4     # Node at which the impulse wave ends
+@functor with(F, t₀, vel, dᵢ, nnodd,L) function NodalImpulse(t,n) 
+    if n<nodₛ || n>nodₑ; return 0.
     else
-        x = (n-nnodd÷4)/nnodd*L; 
-        vel = (L/2)/0.2
-        tₛ = x/vel  
-        if t<tₛ || t>tₛ+t_impulse; return 0.; 
-        else                      return F * (1 - cos(2*π*(t-tₛ)/t_impulse))/2
+        x   = (n-nodₛ)/nnodd*L; 
+        tₛ  =  t₀ + x/vel   
+        if t<tₛ || t>tₛ+dᵢ;  return 0.; 
+        else                return F * 0.5*(1 - cos(2π*(t-tₛ)/dᵢ))
         end
     end
 end
@@ -39,20 +41,21 @@ eleid   = addelement!(model, EulerBeam3D, mesh; mat);
 # Enforce boundary conditions and planar motions
 [addelement!(model,Hold,[nodid[1]]      ;field)     for field∈[:t1,:t2,:t3,:r1]];
 [addelement!(model,Hold,[nodid[nnodd]]  ;field)     for field∈[:t1,:t2,:t3,:r1]];
-[addelement!(model,Hold,[nodid[i]] ;field=:t3)      for i in 2:nnodd-1];
 
-# Loading of the beam
-[addelement!(model,DofLoad,[nodid[inod]];field=:t2,value=NodalImpulse,args=(inod,)) for inod ∈ 1:nnodd]
+# Define loading of the beam
+[addelement!(model,DofLoad,[nodid[inod]];field=:t2,value=NodalImpulse,args=(inod,)) for inod ∈ 1:nnodd];
 
+# Initialize model
 initialstate    = initialize!(model; time=-0.001);
 
-#src # Solve eigenvalue problem
-#src eigsd = solve(EigX{ℝ}; linearisationstate=initialstate, nmod=15);
+# Solve eigenvalue problem (for reference)
+nmod=15;
+eigsd = solve(EigX{ℝ}; linearisationstate=initialstate, nmod);
 
 # Solving direct problem in time-domain
 state           = solve(SweepX{2};initialstate,time=timed,verbose=false);
 maxNegativeDisp = abs(minimum(getdof(state,field=:t2)))
-field           = beamfield(state, model, nodid, eleid)          
+field           = beamfield(state, model, nodid, eleid);
 
 #src # Draw solution
 #src figure  = Figure(size = (1000, 1000))
@@ -60,7 +63,7 @@ field           = beamfield(state, model, nodid, eleid)
 #src axAcc   = Axis(figure[2,1], ylabel="Acceleration [g]")
 #src axKappa = Axis(figure[3,1], ylabel="Curvature [1/m]", xlabel="x [m]")
 #src 
-#src # observables for the animated lines (fixed x, observable y)
+#src # observables for the animated lines
 #src sgrid   = range(0, L, length=200)
 #src pos_obs = Observable([field(s, 0.0)[1][2] for s in sgrid])      
 #src acc_obs = Observable([field(s, 0.0)[2][2] for s in sgrid]/9.81) 
@@ -88,30 +91,24 @@ field           = beamfield(state, model, nodid, eleid)
 #src     κ_obs[]   = [field(s, t)[3][2] for s in sgrid]      
 #src end
 
-## Prepare inverse model
-Δt      = 0.003          
-p       = 7
-timei    = 0.:Δt:(2^p-1)*Δt
+## Prepare inverse model (coarser mesh, larger time step)
+Δt      = 3e-3          
+p       = 9             # FreqXU time window will be [0, (2^p-1)*Δt]
+timei    = 0.:Δt:.4     # Only relevant for DirectXU
 nel     = 60
-nnod    = nel+1
+nnod    = nel+1;
 
-# The following works with both FreqXU and DirectXU
-σκ = 1e-4; elementsWithStrainGauges     = []
-σx = 1e-4; nodesWithPositionMeasurements= 2:1:nnod-1;
-σa = 1e-6; nodesWithAccelerometers      = [];                 
+# Specify available measurements
+σκ = 1e-4; elementsWithStrainGauges     = 6:6:54;         
+σx = 1e-3; nodesWithPositionMeasurements= [20, 40];        
+σa = 1e-3; nodesWithAccelerometers      = 10:5:50;                 
 
-# The following works with DirectXU only
-# σκ = 1e-4; elementsWithStrainGauges     = 5:3:nnod-1;         
-# σx = 1e-3; nodesWithPositionMeasurements= 2:20:nnod-1;        
-# σa = 1e-6; nodesWithAccelerometers      = [];                 
-
-
+# Prepare inverse model
 model_inv   = Model(:InverseModel)
 nodid       = addnode!(model_inv, hcat((0:L/(nnod-1):L),zeros(Float64,nnod,2)))
 mesh        = hcat(nodid[1:nnod-1],nodid[2:nnod])
 [addelement!(model_inv,Hold,[nodid[1]];     field)          for field∈[:t1,:t2,:t3,:r1]];
 [addelement!(model_inv,Hold,[nodid[nnod]];  field)          for field∈[:t1,:t2,:t3,:r1]];
-[addelement!(model_inv,Hold,[nodid[i]];     field=:t3)      for i in 2:(nnod-1)];
 
 # Add cost functions related to measurements
 req = @request κ;
@@ -133,7 +130,7 @@ for inod ∈ 1:nnod
     if inod ∈ nodesWithPositionMeasurements
         println("Adding a position measurement at node $inod, abscissa $s")
         disp_int_here = t->field(s, t)[1][2]
-        addelement!(model_inv,SingleDofCost, [nodid[inod]]; class=:X, field=:t2, cost= costPos, costargs=(meas = disp_int_here,), derivative=0)
+        addelement!(model_inv,SingleDofCost, [nodid[inod]]; class=:X, field=:t2, cost= costPos, costargs=(meas = disp_int_here,) , derivative=0)
     end
     if inod ∈ nodesWithAccelerometers
         println("Adding an accelerometer at node $inod, abscissa $s")
@@ -143,18 +140,16 @@ for inod ∈ 1:nnod
 end
 
 # Regularise external forces
-@functor with(F) costU(u, t) = 1/2 * u^2/(.1*F)^2
+@functor with(F) costU(u, t) = 1/2 * u^2/(.05*F)^2
 [addelement!(model_inv,SingleUdof, [nodid[inod]]; Xfield=:t2, Ufield=:t2, cost=costU)  for inod in 2:nnod-1];
 
+# Initialize inverse model
 initialstate_inv    = initialize!(model_inv;time=0.);
 
-#src # Sanity check: verification that eigenvalues are the same for the direct and inverse model.
-#src eigs = solve(EigX{ℝ}; linearisationstate=initialstate_inv, nmod=15);
-#src print("Maximum deviation of eigenfrequency (for the 15 first modes): ")
-#src print(maximum(abs.((eigs.ω-eigsd.ω)./eigsd.ω*100)))
-#src println(" %")
-#src eigs = solve(EigX{ℂ}; linearisationstate=initialstate_inv, nmod=15);
-#src eigs = solve(EigX{:fullℝ}; linearisationstate=initialstate_inv);
+# Sanity check: verification that eigenvalues are the same for the direct and inverse model.
+eigs = solve(EigX{ℝ}; linearisationstate=initialstate_inv, nmod);
+diffEig = round(maximum(abs.((eigs.ω[1:nmod]-eigsd.ω[1:nmod])./eigsd.ω[1:nmod]*100)), digits=2);
+println("Maximum deviation of eigenfrequency between the two models, and considering the $nmod first modes: $diffEig %")
 
 #src # Solve EigXU?
 #src  xn         = 1e-2
@@ -167,8 +162,8 @@ initialstate_inv    = initialize!(model_inv;time=0.);
 #src  Muscade.GUI(initialstate_inv,eigincXU)
 
 # DirectXU and FreqXU analyses
-stateDirectXU         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[timei],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20)[1];
-stateFreqXU         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.);
+stateDirectXU       = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[timei],verbose=true,maxΔx=1e0,maxΔu=1e0,maxΔλ=Inf, maxiter=20)[1];
+stateFreqXU         = solve(FreqXU{2,0};linearisationstate=initialstate_inv,Δt,p,t₀=0.,droptol=0.);
 
 # Gather results
 U_t_inv_FreqXU      = getdof(stateFreqXU,   field=:t2, class=:U)*nnod/nnodd;
@@ -180,24 +175,22 @@ y_inv_DirectXU      = getdof(stateDirectXU; field=:t2, nodID=nodid)/maxNegativeD
 # Note: when it will be possible to extract results from ElementCostAndConstraint, use field(⋅,⋅) for both direct and inverse solution. 
 sgrid   = range(0, L, length=200)     
 s_inv   = range(0, L, length=nnod)    
-snapshots = 1:length(timei)÷10:length(timei)
+snapshots = Int(floor(.1/Δt)):10:Int(floor(.4/Δt));
 
 # Show actual and estimated displacements (black) and forces (red).
 # The ligher curve corresponds to the actual quantities, while the darker ones correspond to the estimated quantities.
+#src # lines!(ax,  [0,0],[0,L],color=:grey)     
 fig = Figure(size = (1600, 400))
 for (axId, idx) in enumerate(snapshots)
     t = timei[idx]
-    ax = Axis(fig[1, axId]; title = @sprintf("t = %.3f s", t))
-    lines!(ax,  [0,0],[0,L],color=:grey)
-    # Displacements
+    local ax = Axis(fig[1, axId]; 
+    title = @sprintf("t = %.3f s", t))
     lines!(ax,  [field(s, t)[1][2] for s in sgrid]/maxNegativeDisp, sgrid;  color=(:black,0.5))
     lines!(ax,  y_inv_DirectXU[:,idx], range(0, L, length=nnod);            color=:black)
     lines!(ax,  y_inv_FreqXU[:,idx], range(0, L, length=nnod);              color=:black,linestyle=:dash)
-    # Forces
-    lines!(ax,  NodalImpulse.(t, 2:nnodd-1)/abs(F), (2:nnodd-1)*L/nnodd;    color=(:red,0.5))
+    lines!(ax,  NodalImpulse.(t, 2:nnodd-1)/abs(F), (2:nnodd-1)*L/nnodd;    color=(:red,0.5))     
     lines!(ax,  U_t_inv_FreqXU[:,idx]/abs(F), (2:nnod-1)*L/nnod;            color=:red,linestyle=:dash)
     lines!(ax,  U_t_inv_DirectXU[:,idx]/abs(F), (2:nnod-1)*L/nnod;          color=:red)
-    # Decoration   
     ylims!(ax,  [0 L])
     xlims!(ax,  [-1,1])
     hidedecorations!(ax; label=false); 
@@ -212,4 +205,8 @@ if occursin("build", currentDir)
 elseif occursin("examples", currentDir)
     save(normpath(joinpath(currentDir,"loadOnBeam.png")),fig)
 end
+
+# Results: displacements (actual and estimated) in black and forces in red. Light red: true forces. Full red line: solution from DirectXU, dashed red line: solution from FreqXU. 
 # ![Result](assets/loadOnBeam.png)
+
+# FreqXU does not capture the increase of stiffness due to finite lateral deformations (geometric stiffness), and therefore, estimates generally lower forces than DirectXU. 
