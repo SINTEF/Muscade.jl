@@ -70,11 +70,12 @@ struct Sweep{OX,N,C}
     cLλ²      :: 𝕣
 end
 @functor with() evertrue(t)=true
+@functor with() everfalse(t)=false
 Sweep{OX}(;time::ℝ1,dependson::𝕫,active::Functor{N,C}=evertrue,maxXiter::𝕫=50,β::𝕣=1/4,γ::𝕣=1/2,maxΔx::𝕣=1e-5,maxLλ::𝕣=∞) where{OX,N,C} = 
        Sweep{OX,N,C}(collect(time),dependson,active,maxXiter,β,γ,maxΔx^2,maxLλ^2)
 order(::Sweep{OX}) where{OX} = OX
 
-struct SweepData{OX,NDX,N,C,TSP}
+struct SweepData{OX,NDX,NDXI,N,C,TSP}
     isweep       :: 𝕫
     model        :: Model
     dis          :: Disassembler
@@ -83,7 +84,7 @@ struct SweepData{OX,NDX,N,C,TSP}
     asmX         :: Matrix{𝕫2}
     outA         :: AssemblyDirect{1,NDX,1,1}
     asmA         :: Matrix{𝕫2}
-    initialstate :: State{1,NDX,1,TSP}
+    initialstate :: State{1,NDXI,1,TSP}
     Adofgr       :: DofGroup
     Xdofgr       :: DofGroup
     cXiter       :: Base.RefValue{𝕫}
@@ -92,8 +93,8 @@ struct SweepData{OX,NDX,N,C,TSP}
     Qaa          :: 𝕣2
 end
 SweepData{OX}(isweep,model,dis,sweep::Sweep{OX,N,C},outX,asmX,outA::AssemblyDirect{1,NDX,1,1},asmA,
-            initialstate::State{1,NDX,1,TSP},Adofgr,Xdofgr,cXiter,buffer,Qa,Qaa) where{OX,NDX,N,C,TSP} = 
-    SweepData{OX,NDX,N,C,TSP}(isweep,model,dis,sweep,outX,asmX,outA,asmA,initialstate,Adofgr,Xdofgr,cXiter,buffer,Qa,Qaa) 
+            initialstate::State{1,NDXI,1,TSP},Adofgr,Xdofgr,cXiter,buffer,Qa,Qaa) where{OX,NDX,NDXI,N,C,TSP} = 
+    SweepData{OX,NDX,NDXI,N,C,TSP}(isweep,model,dis,sweep,outX,asmX,outA,asmA,initialstate,Adofgr,Xdofgr,cXiter,buffer,Qa,Qaa) 
 
 function makeSweepData(initialstate,sweep) 
     scheduler             = SingleDependencyScheduler([max(0,sweepᵢ.dependson) for sweepᵢ∈sweep])   
@@ -119,8 +120,8 @@ function makeSweepData(initialstate,sweep)
         OX                = order(sweepᵢ)
         j                 = sweepᵢ.dependson
 
-        if j>0   # dependson a sweep   
-            init          = states[+j][end]                 # just point to the tail of said sweep                                                                                   
+        if j>0   # dependson a sweep
+            init          = states[+j][end]                 # just point to the tail of said 
         else     # dependson an initialstate    
             inⱼ           = initialstate[-j]
             init          = State{1,OX+1,1}(inⱼ.time,(Λ,),deepcopy(inⱼ.X),(copy(inⱼ.U[1]),),A,SP,model,dis) # no aliasing Λ,X,U,A with user input
@@ -142,7 +143,7 @@ function makeSweepData(initialstate,sweep)
         nXdof,nAdof       = getndof(Xdofgr),getndof(Adofgr)
         buffer            = NTuple{6}(𝕣1(undef,nXdof) for i=1:6)  
         Qa,Qaa            = 𝕣1(undef,nAdof), 𝕣2(undef,nAdof,nAdof)
-        
+
         sweepdata[isweep] = SweepData{OX}(isweep,model,dis,sweepᵢ,outX,asmX,outA,asmA,init,
                                     Adofgr,Xdofgr,Ref(0),buffer,Qa,Qaa)
     end
@@ -154,6 +155,16 @@ function addQa!(accum,sweepdata,dbg)
     accum.Qa  .+= sweepdata.Qa
     accum.Qaa .+= sweepdata.Qaa
 end
+
+function copyX!(a::State{NDΛa,NDXa},b::State{NDΛb,NDXb}) where{NDΛa,NDXa,NDΛb,NDXb}
+    for idX = 1:min(NDXa,NDXb)
+        a.X[idX] .= b.X[idX]
+    end
+    for idX = min(NDXa,NDXb)+1:NDXa
+        a.X[idX] .= 0.
+    end
+end
+
 
 function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwargs...) where{OX}  
     local ◺Lλx, ◺K♯
@@ -171,9 +182,10 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
             return
         end
         newstate   = states[sweepdata.isweep][istep] 
-        for idx = 1:OX+1
-            newstate.X[idx] .= oldstate.X[idx]
-        end
+        copyX!(newstate,oldstate)
+        # for idx = 1:OX+1
+        #     newstate.X[idx] .= oldstate.X[idx]
+        # end
 
         oldt            = oldstate.time
         newt            = newstate.time  
@@ -209,45 +221,40 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
         end
 
         if sweepdata.sweep.active(t) && istep>1
-
+# printstyled("Starting assembling\n",color=:green)
             assemble!{:matrices}(sweepdata.outA,sweepdata.asmA,sweepdata.dis,sweepdata.model,newstate,Δt,(;dbg...,solver=:SweepXA,phase=:Asensitivity,iAiter,istep))
             Lx,La,Lxx,Lax,Laa = sweepdata.outA.L1[ind.X], sweepdata.outA.L1[ind.A], sweepdata.outA.L2[ind.X,ind.X], sweepdata.outA.L2[ind.A,ind.X], sweepdata.outA.L2[ind.A,ind.A]
             Lλx,Lλa           = sweepdata.outA.L2[ind.Λ,ind.X],sweepdata.outA.L2[ind.Λ,ind.A]
-
+# printstyled("Assembly finished\n",color=:green)
             # sensitivity of X to A
 
-            if istep>1
-                a₁,a₂,a₃,b₁,b₂,b₃  = c.a₁,c.a₂,c.a₃,c.b₁,c.b₂,c.b₃
-                if OX≥2 b₂♯,b₃♯    = b₂/(1-a₂), a₃/(1-a₂)+b₃       end
-                if OX≥1 Xₐ[2]   .= (1-a₂)  .* Xₐ[2] .- a₃      .* Xₐ[3]   end #         xₐ′-= aₐ
-                if OX≥2 Xₐ[3]   .= -b₂♯    .* Xₐ[2] .+ (1-b₃♯) .* Xₐ[3]   end # same as xₐ″-= bₐ but in place
+            a₁,a₂,a₃,b₁,b₂,b₃  = c.a₁,c.a₂,c.a₃,c.b₁,c.b₂,c.b₃
+            if OX≥2 b₂♯,b₃♯    = b₂/(1-a₂), a₃/(1-a₂)+b₃       end
+            if OX≥1 Xₐ[2]   .= (1-a₂)  .* Xₐ[2] .- a₃      .* Xₐ[3]   end #         xₐ′-= aₐ
+            if OX≥2 Xₐ[3]   .= -b₂♯    .* Xₐ[2] .+ (1-b₃♯) .* Xₐ[3]   end # same as xₐ″-= bₐ but in place
+            Rₐ                 = Matrix(Lλa[1,1]) 
+            Rₐ               .+= Lλx[1,1]*Xₐ[1]
+            if OX≥1 Rₐ       .+= Lλx[1,2]*Xₐ[2] end 
+            if OX≥2 Rₐ       .+= Lλx[1,3]*Xₐ[3] end
+            K♯                 = Lλx[1,1]
+            if OX≥1 K♯.nzval .+= Lλx[1,2].nzval*c.a₁ end # operate on nzval directly, lest Sparse resize it
+            if OX≥2 K♯.nzval .+= Lλx[1,3].nzval*c.b₁ end 
+            try if istep==2 
+                    ◺K♯ = lu(      K♯) 
+            else          lu!(◺K♯, K♯) 
+            end catch;    muscadeerror(@sprintf("matrix factorization failed at Xₐ evaluation, iAiter=%i, step=%i",iAiter,istep)) end
+            ΔXₐ       = ◺K♯\Rₐ
+            Newmarkβdecrement!{OX}(Xₐ,ΔXₐ ,sweepdata.Xdofgr,sweepdata.Adofgr,c) # increments without a or b
 
-                Rₐ                 = Matrix(Lλa[1,1]) 
-                Rₐ               .+= Lλx[1,1]*Xₐ[1]
-                if OX≥1 Rₐ       .+= Lλx[1,2]*Xₐ[2] end 
-                if OX≥2 Rₐ       .+= Lλx[1,3]*Xₐ[3] end
-                K♯                 = Lλx[1,1]
-                if OX≥1 K♯.nzval .+= Lλx[1,2].nzval*c.a₁ end # operate on nzval directly, lest Sparse resize it
-                if OX≥2 K♯.nzval .+= Lλx[1,3].nzval*c.b₁ end 
-
-                try if istep==2 
-                        ◺K♯ = lu(      K♯) 
-                else          lu!(◺K♯, K♯) 
-                end catch;    muscadeerror(@sprintf("matrix factorization failed at Xₐ evaluation, iAiter=%i, step=%i",iAiter,istep)) end
-                ΔXₐ       = ◺K♯\Rₐ
-                Newmarkβdecrement!{OX}(Xₐ,ΔXₐ ,sweepdata.Xdofgr,sweepdata.Adofgr,c) # increments without a or b
-
-                # time-integrate total gradient and Hessian of L wrt A
-
-                sweepdata.Qa         .+= La[1]             # this is gradient of cost over time Δt
-                sweepdata.Qaa        .+= Laa[1,1]
-                for idx ∈ 1:OX+1
-                    sweepdata.Qa     .+=             Lx[     idx] ∘₁ Xₐ[idx]
-                    sweepdata.Qaa    .+=             Lax[1  ,idx] ∘₁ Xₐ[idx]
-                    sweepdata.Qaa    .+= Xₐ[idx]' ∘₁ Lax[1  ,idx]'  
-                    for jdx ∈ 1:OX+1  
-                        sweepdata.Qaa.+= Xₐ[idx]' ∘₁ Lxx[idx,jdx] ∘₁ Xₐ[jdx] 
-                    end
+            # time-integrate total gradient and Hessian of L wrt A
+            sweepdata.Qa         .+= La[1]             # this is gradient of cost over time Δt
+            sweepdata.Qaa        .+= Laa[1,1]
+            for idx ∈ 1:OX+1
+                sweepdata.Qa     .+=             Lx[     idx] ∘₁ Xₐ[idx]
+                sweepdata.Qaa    .+=             Lax[1  ,idx] ∘₁ Xₐ[idx]
+                sweepdata.Qaa    .+= Xₐ[idx]' ∘₁ Lax[1  ,idx]'  
+                for jdx ∈ 1:OX+1  
+                    sweepdata.Qaa.+= Xₐ[idx]' ∘₁ Lxx[idx,jdx] ∘₁ Xₐ[jdx] 
                 end
             end
         end

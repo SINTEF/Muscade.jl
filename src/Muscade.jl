@@ -89,6 +89,7 @@ module Muscade
 
     include("SweepXA.jl")
     export SweepXA,Sweep
+    public evertrue,everfalse
 
     include("EigX.jl")
     export EigX,increment
