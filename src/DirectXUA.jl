@@ -444,6 +444,52 @@ function decrementbig!(state,Δ²,Lvasm,dofgr,Δv,nder,Δt,nstep)
     end
 end
 
+"""
+    setprimerderivatives!(state,Δt,nstep)
+
+For a primer provided as a trajectory (`Vector{Vector{State}}`), compute the time
+derivatives stored in `state[iexp][istep].X[2:end]` and `.U[2:end]` by finite
+differencing the values `X[1]` and `U[1]` along each experiment's time range,
+using the same one-sided/central kernels as the assembly (`finitediff`), scaled
+by `Δt^-(ider-1)`.
+
+For a constant primer (`Vector{State}` replicated over steps) the derivatives
+are correctly zero and must not be touched: the caller only invokes this for
+trajectory primers.
+
+Requires `nstep[iexp] ≥ 6` whenever any derivative is needed (order ≥ 1), as
+per the contract of `finitediff`.
+"""
+function setprimerderivatives!(state,Δt,nstep)
+    for iexp = 1:length(nstep)
+        n           = nstep[iexp]
+        primerᵢ     = state[iexp][1]
+        nXder,nUder = length(primerᵢ.X), length(primerᵢ.U)
+        (nXder≤1 && nUder≤1) && continue
+        n  <  6 && muscadeerror(@sprintf("primerstate trajectory for experiment %3d has only %3d steps, but at least 6 are required to finite-difference its time derivatives. Provide a longer trajectory, or a constant primer.",iexp,n)) 
+        nX,nU       = length(primerᵢ.X[1]), length(primerᵢ.U[1])
+        for ider = 2:nXder
+            for istep = 1:n
+                d = zeros(nX)
+                for fd ∈ finitediff(ider-1,n,istep)
+                    d .+= fd.w .* state[iexp][istep+fd.Δs].X[1]
+                end
+                state[iexp][istep].X[ider] .= d ./ Δt[iexp]^(ider-1)
+            end
+        end
+        for ider = 2:nUder
+            for istep = 1:n
+                d = zeros(nU)
+                for fd ∈ finitediff(ider-1,n,istep)
+                    d .+= fd.w .* state[iexp][istep+fd.Δs].U[1]
+                end
+                state[iexp][istep].U[ider] .= d ./ Δt[iexp]^(ider-1)
+            end
+        end
+    end
+    return
+end
+
 
 
 """
@@ -472,11 +518,14 @@ The solver does not yet support interior point methods.
 - `dbg=(;)`           a named tuple to trace the call tree (for debugging).
 - `verbose=true`      set to false to suppress printed output (for testing).
 - `silenterror=false` set to true to suppress print out of error (for testing).
-- `primerstate`       an `AbstractVector` of `State` (1) or an `AbstractVector` of `Vector{State}` (2). `primerstate` must be with zero time derivatives.
+- `primerstate`       an `AbstractVector` of `State` (1) or an `AbstractVector` of `Vector{State}` (2).
                       It does not provide initial conditions for the problem, but an initial guess for the iterative solver.
-                      As DirectXUA solves multiple experiments at once, the i-th element of `primerstate` is an initial guess for the i-th experiment. 
-                      If provided with (1), the i-th initial guess is constructed internally with replicating the i-th input `State` for each timestep of the i-th timerange (see `time`).
-                      If provided with (2), the i-th initial guess is the input `Vector{State}`, if the length corresponds to the i-th timerange (see `time`).
+                      As DirectXUA solves multiple experiments at once, the i-th element of `primerstate` is an initial guess for the i-th experiment.
+                      If provided with (1), the i-th initial guess is constructed internally by replicating the i-th input `State` for each
+                      timestep of the i-th timerange (see `time`). Being constant in time, its time derivatives are correctly zero.
+                      If provided with (2), the i-th initial guess is the input `Vector{State}`, if the length corresponds to the i-th
+                      timerange (see `time`). Only the values `X[1]` and `U[1]` are used: the time derivatives of the primer are
+                      computed internally by finite differences over the trajectory (which requires at least 6 steps per experiment).
                       By convention the Adofs for building this primer are taken from the first experiment, first state.
 - `time`              an `AbstractVector` (of same length as `primerstate`) of `AbstractRange` 
                       of times at which to compute the steps, one for each experiment.  Example: 0:0.1:5.                       
@@ -543,6 +592,11 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
             end
             state[iexp][istep] = State{1,OX+1,OU+1}(timeᵢ,deepcopy(primer.Λ),deepcopy(primer.X),deepcopy(primer.U),Ainit,(γ=0.,iter=1),model,dis)
         end
+    end
+    # Trajectory primer: the user provides values only; compute the matching
+    # time derivatives so the primer is kinematically consistent.
+    if !(eltype(primerstate) <: Muscade.State)
+        setprimerderivatives!(state,Δt,nstep)
     end
 
     if saveiter
