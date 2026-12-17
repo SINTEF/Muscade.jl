@@ -31,10 +31,17 @@ end
 # end
 
 """
-    sweeps = [Sweep{OX}(time=0:.1:1),...]
+    Sweep{OX}
 
-NB: `Sweep` is not a solver, just a datastructure to
-specify input for [`SweepXA`](@ref).    
+NB: `Sweep` is not a solver, just a datastructure to specify input for [`SweepXA`](@ref).    
+Example:
+```
+t1 = -10:1:0; t2 = 0:.1:10; 
+initialstate = initialize!(model; time=0.)
+sweep1 = Sweep{0}(time=t1, dependson=-1, active=Muscade.everfalse)
+sweep2 = Sweep{2}(time=t2, dependson=1,  active=Muscade.evertrue)
+state = solve(SweepXA; initialstates=[initialstate], sweeps=[sweep1, sweep2])
+```
 
 # Type parameter
 - `OX` 0, 1, 2  order of time derivatives on `X` (static, "viscous", dynamic)    
@@ -51,14 +58,12 @@ specify input for [`SweepXA`](@ref).
 - `maxXiter=50`      set to false to suppress printed output (for testing)
 - `β=1/4`            Newmark-β parameter, dummy for `OX<2`
 - `γ=1/2`            Newmark's γ, parameter dummy for `OX<2`
-- `γ=1/2`            Newmark's γ, parameter dummy for `OX<2`
 - `maxΔx=1e-5`       Convergence requirement: norm of the increment
 - `maxLλ=∞`          Convergence requirement: norm of the residual
 
 See also: [`SweepXA`](@ref)  
 
 """
-
 struct Sweep{OX,N,C}
     time      :: 𝕣1
     dependson :: 𝕫 # >0: sweep number <0: initialstate number
