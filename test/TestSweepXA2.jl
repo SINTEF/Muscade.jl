@@ -60,10 +60,10 @@ xwrong2 = getdof(statewrong2; field=:tx1, nodID=[node])[1, :]
     @test xfitted2≈xtarget2 rtol = 1e-8
 end
 
-@testset "Match double dynamic simulations" begin
+@testset "Match double dynamic simulations, with multithreading (if available)" begin
     sweep1 = Sweep{2}(time=t1, dependson=-1, maxXiter=5,    active=Muscade.evertrue)
     sweep2 = Sweep{2}(time=t2, dependson=1, maxXiter=5,     active=Muscade.evertrue)
-    state = solve(SweepXA; initialstates=[initialstateoptim], sweeps=[sweep1, sweep2], verbose=false, catcherror=true, maxAiter=20, maxΔa=1e-10)
+    state = solve(SweepXA; initialstates=[initialstateoptim], sweeps=[sweep1, sweep2], verbose=false, catcherror=true, maxAiter=20, maxΔa=1e-10, multithread=Base.Threads.nthreads()>1)
     A = getdof(state[1][1]; class=:A, field=:ΞC, nodID=[node])
     xfitted1 = getdof(state[1]; field=:tx1, nodID=[node])[1, :]
     xfitted2 = getdof(state[2]; field=:tx1, nodID=[node])[1, :]
@@ -75,7 +75,7 @@ end
 @testset "Match single dynamic simulations" begin
     sweep1 = Sweep{2}(time=t1, dependson=-1, maxXiter=5,    active=Muscade.everfalse)
     sweep2 = Sweep{2}(time=t2, dependson=1, maxXiter=5,     active=Muscade.evertrue)
-    state = solve(SweepXA; initialstates=[initialstateoptim], sweeps=[sweep1, sweep2], verbose=false, catcherror=true, maxAiter=20, maxΔa=1e-10)
+    state = solve(SweepXA; initialstates=[initialstateoptim], sweeps=[sweep1, sweep2], verbose=false, catcherror=true, maxAiter=20, maxΔa=1e-10, multithread=Base.Threads.nthreads()>1)
     A = getdof(state[1][1]; class=:A, field=:ΞC, nodID=[node])
     xfitted1 = getdof(state[1]; field=:tx1, nodID=[node])[1, :]
     xfitted2 = getdof(state[2]; field=:tx1, nodID=[node])[1, :]
@@ -86,7 +86,7 @@ end
 @testset "Match single dynamic simulation with static prior" begin
     sweep1 = Sweep{0}(time=t1, dependson=-1, maxXiter=5,    active=Muscade.everfalse)
     sweep2 = Sweep{2}(time=t2, dependson=1, maxXiter=5,     active=Muscade.evertrue)
-    state = solve(SweepXA; initialstates=[initialstateoptim], sweeps=[sweep1, sweep2], verbose=false, catcherror=true, maxAiter=20, maxΔa=1e-10)
+    state = solve(SweepXA; initialstates=[initialstateoptim], sweeps=[sweep1, sweep2], verbose=false, catcherror=true, maxAiter=20, maxΔa=1e-10, multithread=Base.Threads.nthreads()>1)
     A = getdof(state[1][1]; class=:A, field=:ΞC, nodID=[node])
     xfitted1 = getdof(state[1]; field=:tx1, nodID=[node])[1, :]
     xfitted2 = getdof(state[2]; field=:tx1, nodID=[node])[1, :]

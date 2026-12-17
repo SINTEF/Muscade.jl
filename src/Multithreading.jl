@@ -84,6 +84,9 @@ one job fails.
 """
 struct run_all_jobs!{T} end
 function run_all_jobs!{:parallel}(accum,execute!,reduce!,jobs,scheduler::Scheduler,verbose,dbg;nworker::Int=Threads.nthreads()-1,kwargs...) 
+    
+    nworker≥1 || muscadeerror("run_all_jobs!{:parallel} requires at least one worker, but nworker=$nworker (Threads.nthreads()=$(Threads.nthreads())). Start Julia with more threads (e.g. `julia -t 2`) or use sequential mode (multithread=false).")
+
     local done
     todo_ch      = Channel{𝕫  }(length(jobs))
     done_ch      = Channel{𝕫  }(length(jobs))

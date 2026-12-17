@@ -86,5 +86,18 @@ end
     @test accum.sum[] ≤ 4
 end
 
+# Test that an error will be thrown when trying to run jobs in parallel, while not being able to do so. 
+struct DummyJob end
+dummy_execute!(::DummyJob,error_ch,dbg;kwargs...) = nothing
+dummy_reduce!(accum,::DummyJob,dbg) = nothing
+@testset "run_all_jobs! parallel requires at least one available worker" begin
+    sched = SingleDependencyScheduler([0,0])
+    jobs  = [DummyJob(),DummyJob()]
+    # nworker=0 must raise immediately instead of waiting forever for a worker
+    @test_throws Muscade.MuscadeException run_all_jobs!{:parallel}(nothing,dummy_execute!,dummy_reduce!,jobs,sched,false,(;);nworker=0)
+    # nworker=1 is accepted and runs all jobs to completion
+    run_all_jobs!{:parallel}(nothing,dummy_execute!,dummy_reduce!,jobs,sched,false,(;);nworker=1)
+end
+
 end
 
