@@ -52,8 +52,8 @@ specify input for [`SweepXA`](@ref).
 - `β=1/4`            Newmark-β parameter, dummy for `OX<2`
 - `γ=1/2`            Newmark's γ, parameter dummy for `OX<2`
 - `γ=1/2`            Newmark's γ, parameter dummy for `OX<2`
-- `maxΔx=1e-5`       Convergence requirement: norm of the increment
-- `maxLλ=∞`          Convergence requirement: norm of the residual
+- `maxΔx=1e-5`       Convergence requirement: ∞-norm of the scaled increment
+- `maxLλ=∞`          Convergence requirement: ∞-norm of the scaled residual
 
 See also: [`SweepXA`](@ref)  
 
@@ -66,12 +66,12 @@ struct Sweep{OX,N,C}
     maxXiter  :: 𝕫
     β         :: 𝕣
     γ         :: 𝕣
-    cΔX²      :: 𝕣
-    cLλ²      :: 𝕣
+    maxΔx     :: 𝕣
+    maxLλ     :: 𝕣
 end
 @functor with() evertrue(t)=true
 Sweep{OX}(;time::ℝ1,dependson::𝕫,active::Functor{N,C}=evertrue,maxXiter::𝕫=50,β::𝕣=1/4,γ::𝕣=1/2,maxΔx::𝕣=1e-5,maxLλ::𝕣=∞) where{OX,N,C} = 
-       Sweep{OX,N,C}(collect(time),dependson,active,maxXiter,β,γ,maxΔx^2,maxLλ^2)
+       Sweep{OX,N,C}(collect(time),dependson,active,maxXiter,β,γ,maxΔx,maxLλ)
 order(::Sweep{OX}) where{OX} = OX
 
 struct SweepData{OX,NDX,N,C,TSP}
@@ -200,12 +200,12 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
             ΔX       = ◺Lλx\sweepdata.outX.Lλ
             Newmarkβdecrement!{OX}(newstate,ΔX ,sweepdata.Xdofgr,sweepdata.outX.c,firstXiter,sweepdata.buffer...)
 
-            ΔX²,Lλ²  = sum(ΔX.^2),sum(sweepdata.outX.Lλ.^2)
-            if ΔX²≤sweepdata.sweep.cΔX² && Lλ²≤sweepdata.sweep.cLλ² 
-                verbose && @printf("        sweep %3d, step %4d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n",sweepdata.isweep,istep,iXiter,√(ΔX²),√(Lλ²))
+            nΔx,nLλ  = norm(ΔX,∞),norm(sweepdata.outX.Lλ,∞)
+            if nΔx≤sweepdata.sweep.maxΔx && nLλ≤sweepdata.sweep.maxLλ 
+                verbose && @printf("        sweep %3d, step %4d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n",sweepdata.isweep,istep,iXiter,nΔx,nLλ)
                 break#out of the iXiter loop
             end
-            iXiter==sweepdata.sweep.maxXiter && muscadeerror(@sprintf("no X-convergence at Aiter %i, sweep %i,step %i, after %i iterations |Δx|=%g / %g, |Lλ|=%g / %g",iAiter,sweepdata.isweep,istep,iXiter,√(ΔX²),√(sweepdata.sweep.cΔX²),√(Lλ²)^2,√(sweepdata.sweep.cLλ²)))
+            iXiter==sweepdata.sweep.maxXiter && muscadeerror(@sprintf("no X-convergence at Aiter %i, sweep %i,step %i, after %i iterations |Δx|=%g / %g, |Lλ|=%g / %g",iAiter,sweepdata.isweep,istep,iXiter,nΔx,sweepdata.sweep.maxΔx,nLλ²,sweepdata.sweep.maLλ))
         end
 
         if sweepdata.sweep.active(t) && istep>1
@@ -313,7 +313,6 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
                sweeps::AbstractVector{SWEEP},
                maxAiter::ℤ=50,maxΔa::ℝ=1e-5,maxLa::ℝ=∞,multithread=true) where{STATE<:State,SWEEP<:Sweep}
 
-    cΔA²,cLa²                      = maxΔa^2,maxLa^2
     sweepdata,states,scheduler     = makeSweepData(initialstates,sweeps)
     o1                             = sweepdata[1]
     pstate[]                       = states
@@ -322,7 +321,7 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
     Qa                             = 𝕣1(undef,nAdof      )
     Qaa                            = 𝕣2(undef,nAdof,nAdof)
 
-    local  ΔA, cAiter   # declare variables to be local to the present scope, i.e. scope the function.  
+    local  nΔa,ΔA       # declare variables to be local to the present scope, i.e. scope the function.  
                         # This way we can initialise within a loop, but have a variable that exists at next iter/step or even after the loop
 
 
@@ -345,13 +344,13 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
 
 
         # Aiter convergence
-        ΔA²,La²          = sum(ΔA.^2),sum(Qa.^2)
-        verbose && @printf "    A-iteration %3d:                                      |ΔA|=%7.1e |Qa|=%7.1e\n" iAiter √(ΔA²) √(La²)
-        if ΔA²≤cΔA² && La²≤cLa² 
-            verbose && @printf "    SweepXA converged in %3d A-iterations. |ΔA|=%7.1e / %g |La|=%7.1e / %g\n" iAiter √(ΔA²) maxΔa √(La²) maxLa
+        nΔa,nLa          = norm(ΔA,∞),norm(Qa,∞)
+        verbose && @printf "    A-iteration %3d:                                      |ΔA|=%7.1e |Qa|=%7.1e\n" iAiter nΔa nLa
+        if nΔa≤maxΔa && nLa≤maxLa 
+            verbose && @printf "    SweepXA converged in %3d A-iterations. |ΔA|=%7.1e / %g |La|=%7.1e / %g\n" iAiter nΔA maxΔa nLa maxLa
             break#out of the iAiter loop
         end
-        iAiter==maxAiter && muscadeerror(@sprintf("no convergence of SweepXA after %3d A-iterations |ΔA|=%g / %g, |La|=%g / %g",iAiter,√(ΔA²),maxΔa,√(La²)^2,maxLa))
+        iAiter==maxAiter && muscadeerror(@sprintf("no convergence of SweepXA after %3d A-iterations |ΔA|=%g / %g, |La|=%g / %g",iAiter,nΔa,maxΔa,nLa,maxLa))
         cAiter = iAiter
 
     end # iAiter
