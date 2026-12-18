@@ -416,8 +416,8 @@ function assemblebig!{mission}(Lvv,Lv,Lvvasm,Lvasm,asm,model,dis,out::AssemblyDi
         cumblk += 3*nstep[iexp] 
     end 
 end
-function decrementbig!(state,Δ²,Lvasm,dofgr,Δv,nder,Δt,nstep) 
-    Δ²                      .= 0.
+function decrementbig!(state,nΔ,Lvasm,dofgr,Δv,nder,Δt,nstep) 
+    nΔ                      .= 0.
     cumblk                   = 0
     for iexp                 = 1:length(nstep)
         for istep            = 1:nstep[iexp]    
@@ -429,7 +429,7 @@ function decrementbig!(state,Δ²,Lvasm,dofgr,Δv,nder,Δt,nstep)
                         Δβ   = disblock(Lvasm,Δv,βblk)
                         decrement!(state[iexp][istep],βder,Δβ.*iβ.w*s,dofgr[β])
                         if βder==1 
-                            Δ²[β] = max(Δ²[β],sum(Δβ.^2)) 
+                            nΔ[β] = max(nΔ[β],norm(Δβ,∞)) 
                         end
                     end
                 end
@@ -438,8 +438,8 @@ function decrementbig!(state,Δ²,Lvasm,dofgr,Δv,nder,Δt,nstep)
         cumblk += 3*nstep[iexp]
     end    
     if nder[4]==1 # NDA==1
-        Δa               = disblock(Lvasm,Δv,3*sum(nstep)+1)
-        Δ²[ind.A]        = sum(Δa.^2)
+        Δa                = disblock(Lvasm,Δv,3*sum(nstep)+1)
+        nΔ[ind.A]         = norm(Δa,∞)
         decrement!(state[1][1],1,Δa,dofgr[ind.A]) # all states share same A, so decrement only once
     end
 end
@@ -465,7 +465,7 @@ The solver does not yet support interior point methods.
                       2 for second order problems in time (inertia, measurement of acceleration) 
 - `OU`                0 for white noise prior to the unknown load process
                       2 otherwise
-- `IA`                0 for XU problems (variables of class A will be unchanged)
+- `IA`                0 for XU problems (variables of class `A` will be unchanged)
                       1 for XUA problems                                                  
 
 # Named arguments
@@ -481,10 +481,10 @@ The solver does not yet support interior point methods.
 - `time`              an `AbstractVector` (of same length as `primerstate`) of `AbstractRange` 
                       of times at which to compute the steps, one for each experiment.  Example: 0:0.1:5.                       
 - `maxiter=50`        maximum number of Newton-Raphson iterations. 
-- `maxΔλ=1e-5`        convergence criteria: a norm of the scaled `Λ` increment.
-- `maxΔx=1e-5`        convergence criteria: a norm of the scaled `X` increment. 
-- `maxΔu=1e-5`        convergence criteria: a norm of the scaled `U` increment. 
-- `maxΔa=1e-5`        convergence criteria: a norm of the scaled `A` increment.
+- `maxΔλ=1e-5`        convergence criteria: the ∞-norm of the scaled `Λ` increment.
+- `maxΔx=1e-5`        convergence criteria: the ∞-norm of the scaled `X` increment. 
+- `maxΔu=1e-5`        convergence criteria: the ∞-norm of the scaled `U` increment. 
+- `maxΔa=1e-5`        convergence criteria: the ∞-norm of the scaled `A` increment.
 - `saveiter=false`    set to true so that the output `state` contains the states 
                       at each Newton-Raphson iteration (for debugging 
                       non-convergence). 
@@ -508,15 +508,15 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
     maxiter::ℤ=50,
     maxΔλ::ℝ=1e-5,maxΔx::ℝ=1e-5,maxΔu::ℝ=1e-5,maxΔa::ℝ=1e-5,
     saveiter::𝔹=false,
-    wanted::Wanted=Wanted{1,OX+1,OU+1,IA}(:all,:all)) where{OX,OU,IA,AR<:AbstractRange{𝕣},STATE<:State}
+    wanted::Wanted=Wanted{1,OX+1,OU+1,IA}(:all,:all)) where{OX,OU,IA,AR<:AbstractRange{𝕣}}
 
     #  Mostly constants
     local LU
     nexp,nstep,Δt         = length(time),length.(time),step.(time)
     γ                     = 0.
     nder                  = (1,OX+1,OU+1,IA)
-    if IA==1  Δ², maxΔ²   = 𝕣1(undef,4), [maxΔλ^2,maxΔx^2,maxΔu^2,maxΔa^2] 
-    else      Δ², maxΔ²   = 𝕣1(undef,3), [maxΔλ^2,maxΔx^2,maxΔu^2        ] 
+    if IA==1  nΔ, maxΔ     = 𝕣1(undef,4), [maxΔλ,maxΔx,maxΔu,maxΔa] 
+    else      nΔ, maxΔ     = 𝕣1(undef,3), [maxΔλ,maxΔx,maxΔu      ] 
     end
     
     # State storage
@@ -575,15 +575,15 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
         Δv               = LU\Lv # use ldiv! to save allocation
 
         verbose && @printf(", decrementing.\n")
-        decrementbig!(state,Δ²,Lvdis,dofgr,Δv,nder,Δt,nstep)
+        decrementbig!(state,nΔ,Lvdis,dofgr,Δv,nder,Δt,nstep)
         if saveiter
             stateiter[iter]     = deepcopy.(state) # deep, to avoid common A across iterations
         end
-        verbose          && @printf(  "        maxₜ(|ΔΛ|)=%7.1e ≤ %7.1e  \n",√(Δ²[ind.Λ]),√(maxΔ²[ind.Λ]))
-        verbose          && @printf(  "        maxₜ(|ΔX|)=%7.1e ≤ %7.1e  \n",√(Δ²[ind.X]),√(maxΔ²[ind.X]))
-        verbose          && @printf(  "        maxₜ(|ΔU|)=%7.1e ≤ %7.1e  \n",√(Δ²[ind.U]),√(maxΔ²[ind.U]))
-        verbose && IA==1 && @printf(  "             |ΔA| =%7.1e ≤ %7.1e  \n",√(Δ²[ind.A]),√(maxΔ²[ind.A]))
-        if all(Δ².≤maxΔ²)  
+        verbose          && @printf(  "        maxₜ(|ΔΛ|)=%7.1e ≤ %7.1e  \n",nΔ[ind.Λ],maxΔ[ind.Λ])
+        verbose          && @printf(  "        maxₜ(|ΔX|)=%7.1e ≤ %7.1e  \n",nΔ[ind.X],maxΔ[ind.X])
+        verbose          && @printf(  "        maxₜ(|ΔU|)=%7.1e ≤ %7.1e  \n",nΔ[ind.U],maxΔ[ind.U])
+        verbose && IA==1 && @printf(  "             |ΔA| =%7.1e ≤ %7.1e  \n",nΔ[ind.A],maxΔ[ind.A])
+        if all(nΔ.≤maxΔ)  
             verbose      && @printf("\n    Converged in %3d iterations.\n",iter)
             verbose      && @printf(  "    nel=%d, nvar=%d, nstep=%d\n",getnele(model),length(Lv),sum(nstep))
             break#out of iter

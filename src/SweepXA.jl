@@ -60,11 +60,11 @@ states           = solve(SweepXA{2};initialstate=initialstate,time=0:10)
                       compute a step. `time[1]>initialstate.time` is required.  
 - `β=1/4`,`γ=1/2`     parameters to the Newmark-β algorithm. Dummy if `OX<2`
 - `maxXiter=50`       maximum number of equilibrium iterations at each step.
-- `maxΔx=1e-5`        convergence criteria: norm of `X`. 
-- `maxLλ=∞`           convergence criteria: norm of the residual. 
+- `maxΔx=1e-5`        convergence criteria: ∞-norm of scaled `X`. 
+- `maxLλ=∞`           convergence criteria: ∞-norm of scaled `X`-residual. 
 - `maxAiter=50`       maximum number of A-iterations
-- `maxΔa=1e-5`        convergence criteria: norm of `A`. 
-- `maxLa=∞`           convergence criteria: norm of the residual. 
+- `maxΔa=1e-5`        convergence criteria: ∞-norm of scaled `A`. 
+- `maxLa=∞`           convergence criteria: ∞-norm of scaled `A`-residual. 
 
 # Output
 
@@ -86,8 +86,6 @@ function solve(::Type{SweepXA{OX}},pstate,verbose,dbg;
     nXdof            = getndof(Xdofgr)
     nAdof            = getndof(Adofgr)
     buffer           = NTuple{6}(𝕣1(undef,nXdof) for i=1:6)  # TODO 6?
-    cΔX²,cLλ²        = maxΔx^2,maxLλ^2
-    cΔA²,cLa²        = maxΔa^2,maxLa^2
     cXiter           = 0
     cAiter           = 0
 
@@ -138,13 +136,13 @@ function solve(::Type{SweepXA{OX}},pstate,verbose,dbg;
                 ΔX       = ◺Lλx\outX.Lλ
                 Newmarkβdecrement!{OX}(state,ΔX ,Xdofgr,outX.c,firstXiter,buffer...)
 
-                ΔX²,Lλ²  = sum(ΔX.^2),sum(outX.Lλ.^2)
-                if ΔX²≤cΔX² && Lλ²≤cLλ² 
-                    verbose && @printf "        step %3d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n" istep iXiter √(ΔX²) √(Lλ²)
+                nΔx,nLλ  = norm(ΔX,∞),norm(outX.Lλ,∞)
+                if nΔx≤maxΔx && nLλ≤maxLλ 
+                    verbose && @printf "        step %3d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n" istep iXiter nΔX nLλ
                     states[istep] = State(state.time,state.Λ,deepcopy(state.X),state.U,state.A,state.SP,model,dis)
                     break#out of the iXiter loop
                 end
-                iXiter==maxXiter && muscadeerror(@sprintf("no convergence of step %3d for iAiter %3d after %3d iterations |Δx|=%g / %g, |Lλ|=%g / %g",istep,iAiter,iXiter,√(ΔX²),maxΔx,√(Lλ²)^2,maxLλ))
+                iXiter==maxXiter && muscadeerror(@sprintf("no convergence of step %3d for iAiter %3d after %3d iterations |Δx|=%g / %g, |Lλ|=%g / %g",istep,iAiter,iXiter,nΔx,maxΔx,nLλ,maxLλ))
             end
 
             #verbose && @printf "            Assembling matrices for optimisation phase\n" 
@@ -200,13 +198,13 @@ function solve(::Type{SweepXA{OX}},pstate,verbose,dbg;
         decrement!(state,1,ΔA,Adofgr) 
 
         # Aiter convergence
-        ΔA²,La²          = sum(ΔA.^2),sum(Qa.^2)
-        verbose && @printf "        In A-iteration %3d, |ΔA|=%7.1e |Qa|=%7.1e\n" iAiter √(ΔA²) √(La²)
-        if ΔA²≤cΔA² && La²≤cLa² 
-            verbose && @printf "    SweepXA converged in %3d A-iterations. |ΔA|=%7.1e / %g |La|=%7.1e / %g\n" iAiter √(ΔA²) maxΔa √(La²) maxLa
+        nΔa,nLa          = norm(ΔA,∞),norm(Qa,∞)
+        verbose && @printf "        In A-iteration %3d, |ΔA|=%7.1e |Qa|=%7.1e\n" iAiter nΔs nLa
+        if nΔa≤maxΔa && nLa≤maxLa 
+            verbose && @printf "    SweepXA converged in %3d A-iterations. |ΔA|=%7.1e / %g |La|=%7.1e / %g\n" iAiter nΔa maxΔa nLa maxLa
             break#out of the iAiter loop
         end
-        iAiter==maxAiter && muscadeerror(@sprintf("no convergence of SweepXA after %3d A-iterations |ΔA|=%g / %g, |La|=%g / %g",iAiter,√(ΔA²),maxΔa,√(La²)^2,maxLa))
+        iAiter==maxAiter && muscadeerror(@sprintf("no convergence of SweepXA after %3d A-iterations |ΔA|=%g / %g, |La|=%g / %g",iAiter,nΔa,maxΔa,nLa,maxLa))
         cAiter = iAiter
 
         # reset state to initial conditions for a new step-sweep

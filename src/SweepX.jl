@@ -205,8 +205,8 @@ states           = solve(SweepX{2};initialstate=initialstate,time=0:10)
                       `β` is dummy if `OX<2`.
                       `γ` is dummy if `OX<1`.
 - `maxiter=50`        maximum number of equilibrium iterations at each step.
-- `maxΔx=1e-5`        convergence criteria: norm of `X`. 
-- `maxLλ=∞`           convergence criteria: norm of the residual. 
+- `maxΔx=1e-5`        convergence criteria: ∞-norm of scaled `X`. 
+- `maxLλ=∞`           convergence criteria: ∞-norm of scaled residual. 
 - `saveiter=false`    set to true so that output `states` contains the state
                       at the iteration of the last step analysed.  Useful to study
                       a step that fails to converge. 
@@ -230,7 +230,6 @@ function solve(SX::Type{SweepX{OX}},pstate,verbose,dbg;
     nXdof            = getndof(Xdofgr)
     buffer           = NTuple{6}(𝕣1(undef,nXdof) for i=1:6)  
     citer            = 0
-    cΔx²,cLλ²        = maxΔx^2,maxLλ^2
     state            = State{1,OX+1,1}(copy(initialstate)) 
     states           = allocate(pstate,Vector{typeof(state)}(undef,saveiter ? maxiter : length(time))) # states is not a return argument of this function.  Hence it is not lost in case of exception
     local Lλx # declare Lλx to scope the function, without having to actualy initialize the variable
@@ -254,18 +253,18 @@ function solve(SX::Type{SweepX{OX}},pstate,verbose,dbg;
             else                          lu!(Lλx, out.Lλx) 
             end catch;    muscadeerror(@sprintf("matrix factorization failed at istep=%i, iiter=%i",istep,iiter)) end
             Δx       = Lλx\out.Lλ
-            Δx²,Lλ²  = sum(Δx.^2),sum(out.Lλ.^2)
+            nΔx,nLλ  = norm(Δx,∞),norm(out.Lλ,∞)
             Newmarkβdecrement!{OX}(state,Δx ,Xdofgr,out.c,firstiter,buffer...)
  
             verbose && saveiter && @printf("        iteration %3d, γ= %7.1e\n",iiter,γ)
             saveiter && (states[iiter]=State(state.time,state.Λ,deepcopy(state.X),state.U,state.A,state.SP,model,dis))
-            if Δx²≤cΔx² && Lλ²≤cLλ² 
-                verbose && @printf "    step %3d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n" istep iiter √(Δx²) √(Lλ²)
+            if nΔx.≤maxΔx && nLλ.≤maxLλ 
+                verbose && @printf "    step %3d converged in %3d iterations. |Δx|=%7.1e |Lλ|=%7.1e\n" istep iiter nΔx nLλ
                 ~saveiter && (states[istep]=State(state.time,state.Λ,deepcopy(state.X),state.U,state.A,state.SP,model,dis))
                 (saveiter && istep==length(time)) && resize!(states,iiter)
                 break#out of the iiter loop
             end
-            iiter==maxiter && muscadeerror(@sprintf("no convergence of step %3d after %3d iterations |Δx|=%g / %g, |Lλ|=%g / %g",istep,iiter,√(Δx²),maxΔx,√(Lλ²)^2,maxLλ))
+            iiter==maxiter && muscadeerror(@sprintf("no convergence of step %3d after %3d iterations |Δx|=%g / %g, |Lλ|=%g / %g",istep,iiter,nΔx,maxΔx,nLλ,maxLλ))
         end
     end
     verbose && @printf "\n    nel=%d, ndof=%d, nstep=%d, niter=%d, niter/nstep=%5.2f\n" getnele(model) getndof(Xdofgr) length(time) citer citer/length(time)
