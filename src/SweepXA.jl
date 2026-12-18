@@ -174,6 +174,8 @@ end
 function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwargs...) where{OX}  
     local ◺Lλx, ◺K♯
        
+    @dbg
+
     oldstate = sweepdata.initialstate
     nXdof    = getndof(sweepdata.model,:X)
     nAdof    = getndof(sweepdata.model,:A)
@@ -181,7 +183,10 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
     zero!(sweepdata.Qa )
     zero!(sweepdata.Qaa)
 
+    @dbg
+
     for (istep,t)    ∈ enumerate(sweepdata.sweep.time)
+        @dbg istep
         if isready(error_ch)
             verbose && println("Sweep $(sweepdata.isweep) interrupted")
             return
@@ -225,9 +230,16 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
             iXiter==sweepdata.sweep.maxXiter && muscadeerror(@sprintf("no X-convergence at Aiter %i, sweep %i,step %i, after %i iterations |Δx|=%g / %g, |Lλ|=%g / %g",iAiter,sweepdata.isweep,istep,iXiter,√(ΔX²),√(sweepdata.sweep.cΔX²),√(Lλ²)^2,√(sweepdata.sweep.cLλ²)))
         end
 
+        @dbg istep
+
         if sweepdata.sweep.active(t) && istep>1
+            @dbg istep
 # printstyled("Starting assembling\n",color=:green)
+            track = istep==2 && dbg.iAiter==1 && dbg.ijob==2 && dbg.phase==:sweeps
+            track && @dbg typeof(sweepdata.outA)  typeof(sweepdata.asmA) typeof(sweepdata.dis) typeof(sweepdata.model) typeof(newstate) typeof(Δt)
             assemble!{:matrices}(sweepdata.outA,sweepdata.asmA,sweepdata.dis,sweepdata.model,newstate,Δt,(;dbg...,solver=:SweepXA,phase=:Asensitivity,iAiter,istep))
+            @dbg istep
+
             Lx,La,Lxx,Lax,Laa = sweepdata.outA.L1[ind.X], sweepdata.outA.L1[ind.A], sweepdata.outA.L2[ind.X,ind.X], sweepdata.outA.L2[ind.A,ind.X], sweepdata.outA.L2[ind.A,ind.A]
             Lλx,Lλa           = sweepdata.outA.L2[ind.Λ,ind.X],sweepdata.outA.L2[ind.Λ,ind.A]
 # printstyled("Assembly finished\n",color=:green)
@@ -264,6 +276,7 @@ function sweep!(sweepdata::SweepData{OX},error_ch,dbg;states,iAiter,verbose,kwar
             end
         end
         oldstate = newstate
+        @dbg istep
     end # istep
 end # sweep and A-sensitivity
 
@@ -348,7 +361,7 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
         Qaa              .= o1.outA.L2[ind.A,ind.A][1,1] 
 
         mode = multithread==true ? :parallel : :sequential
-        run_all_jobs!{mode}((;Qa,Qaa),sweep!,addQa!,sweepdata,scheduler,false,(;dbg...,solver=:SweepXA,phase=:fixedAcost,iAiter);states,iAiter,verbose) 
+        run_all_jobs!{mode}((;Qa,Qaa),sweep!,addQa!,sweepdata,scheduler,false,(;dbg...,solver=:SweepXA,phase=:sweeps,iAiter);states,iAiter,verbose) 
 
         try ΔA   = Qaa\Qa
         catch;     muscadeerror(@sprintf("matrix factorization failed at A-update, iAiter=%i",iAiter)) end

@@ -449,22 +449,35 @@ struct addin!{mission} end
 # standard assembler, everything except time-independant A-cost
 # Assemble a state using the values of variables in the state.
 function assemble!{mission}(out::Assembly,asm,dis,model,state,Δt,dbg) where{mission}
+    track = dbg.istep==2 
+    track && @dbg mission 
     zero!(out)
     for ieletyp = 1:lastindex(model.eleobj)
         eleobj  = model.eleobj[ieletyp]
+        track && @dbg ieletyp
         assemble_!{mission}(out,view(asm,:,ieletyp),dis.dis[ieletyp],eleobj,state,state.time,Δt,state.SP,(;dbg...,ieletyp))
+        track && @dbg :done
     end
+    track && @dbg :done
+
 end
 assemble_!{         mission}(out::Assembly,asm,dis,eleobj::Vector{<:Acost},state::State{nΛder,nXder,nUder},t,Δt,SP,dbg) where{mission,nΛder,nXder,nUder} = nothing
 function assemble_!{mission}(out::Assembly,asm,dis,eleobj                 ,state::State{nΛder,nXder,nUder},t,Δt,SP,dbg) where{mission,nΛder,nXder,nUder}
+    track = dbg.istep==2 
+    track && @dbg mission eltype(eleobj)
     for iele  = 1:lastindex(eleobj)
         index = dis.index[iele]
         Λe    = NTuple{nΛder}(λ[index.X] for λ∈state.Λ)
         Xe    = NTuple{nXder}(x[index.X] for x∈state.X)
         Ue    = NTuple{nUder}(u[index.U] for u∈state.U)
         Ae    =         state.A[index.A]
+        track && @dbg iele
         addin!{mission}(out,asm,iele,dis.scale,eleobj[iele],Λe,Xe,Ue,Ae, t,Δt,SP,(;dbg...,iele)) # defined by solver.  Called for each element. But the asm that is passed
-    end                                                                              # is of the form asm[iarray][i,iele], because addin! will add to all arrays in one pass
+        track && @dbg :done
+    end 
+    track && @dbg :done
+   
+                                                                              # is of the form asm[iarray][i,iele], because addin! will add to all arrays in one pass
 end
 
 # TODO stateless assembler.  Who uses this??? 
