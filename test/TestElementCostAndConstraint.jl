@@ -38,7 +38,6 @@ _,Nzn,(Λn,Xn,Un,An)  = variate((λn,xn,un,an))
 
 ∇L_naked   = [-438861.13074456755, 9278.602091074139, 1.871510789932893e6, -86753.51732058081, 8308.805033394932, 1.5339992031591167e6, -2.5203831430346757e7, 1.4419282612793995e6]
 r_naked    = ∇L_naked[SVector(1,2,3)] 
-
 el_naked   = ElementCostAndConstraint(model_naked.nod;TargetElement=AnchorLine, elementkwargs=(Δxₘtop=[5.,0,0], xₘbot=[250.,0], L=290., buoyancy=-5e3),req=@request(Fh) ) 
 L,FB       = Muscade.lagrangian(el_naked, Λn,Xn,Un,An, 0.,nothing,(;naked=true))                 
 @testset "lagrangian naked" begin

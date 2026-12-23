@@ -106,7 +106,7 @@ An element with a single node, for adding a once-off cost to a single A-dof.
 - `cost`, the value of the cost.
 
 # Example
-```
+```∂n
 using Muscade
 model = Model(:TestModel)
 node  = addnode!(model,𝕣[0,0])
@@ -488,11 +488,6 @@ Instead, the `TargetElement`, and the named arguments to the target element are 
 
 The Lagrangian multipliers introduced by physical and optimisation constraints are of class `:X` and `:U` respectively.   
 
-!!! warning
-
-    For solvers [`SweepX`](@ref) and [`SweepXA`](@ref), this element does not handle target elements with
-    large number of dofs.  This will be taken care of in future versions.
-
 # Named arguments to the constructor
 
 Omit irrelevant arguments if no physical or optimisation constraints, or cost, are required.
@@ -584,7 +579,8 @@ end
 
 no_second_order(::Type{<:ElementCostAndConstraint{NSO}}) where{NSO} = NSO 
 
-@espy function lagrangian(o::ElementCostAndConstraint{Val(false),TargetElement,λxinod,λuinod}, Λ,X,U,A,t,SP,dbg) where{TargetElement,λxinod,λuinod}
+
+@espy function lagrangian_(o::ElementCostAndConstraint{NSO,TargetElement,λxinod,λuinod},Λ,X,U,A,t,SP,dbg) where{NSO,TargetElement,λxinod,λuinod}
     iλX,ieX,iλU,ieU,_,_ = dofpartition(typeof(o))
     Nλx,Nλu           = length(iλX),length(iλU)
     req               = mergerequest(o.req)
@@ -593,7 +589,7 @@ no_second_order(::Type{<:ElementCostAndConstraint{NSO}}) where{NSO} = NSO
     eX                = getsomedofs(X,ieX) 
     eU                = getsomedofs(U,ieU) 
     if Nλx > 0
-        Pv,Nv,eXv     = variate(eX,context=(Λ,U,A,t)) # TODO MAYBE: make it directional derivative in direction eΛ ??? Careful, eΛ is adiffed itself !!!
+        Pv,Nv,eXv     = variate(eX,context=(Λ,U,A,t)) 
         Lv,FB,eleresv = getlagrangian(o.eleobj,eΛ,eXv,eU,A,t,SP,(dbg...,via=ElementCostAndConstraint),req.eleres)
         L             = value{Pv}(Lv)
         eleres        = value{Pv}(eleresv)
@@ -635,6 +631,19 @@ no_second_order(::Type{<:ElementCostAndConstraint{NSO}}) where{NSO} = NSO
     local ☼eleres,☼cost,☼mode,☼gap
     return L,noFB
 end
+T𝕣{ND,N}  = NTuple{ND,SVector{N,𝕣}}
+V𝕣{N}     = SVector{N,𝕣}
+ECAC      = ElementCostAndConstraint
+# small elements, all solvers
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ        ,X            ,U            ,A        ,t,SP,dbg    ) where{Targ,λxinod,λuinod                } = lagrangian_(o,Λ,X,U,A,t,SP,dbg    )
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ        ,X            ,U            ,A        ,t,SP,dbg,req) where{Targ,λxinod,λuinod                } = lagrangian_(o,Λ,X,U,A,t,SP,dbg,req)
+# small elements, getresult
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg    ) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg    )
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg,req) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg,req)
+# large elements, getresult
+lagrangian(o::ECAC{Val(true ),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg    ) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg    )
+lagrangian(o::ECAC{Val(true ),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg,req) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg,req)
+
 
 allocate_drawing(       axis,o::AbstractVector{Teleobj};kwargs...) where{Teleobj<:ElementCostAndConstraint} = allocate_drawing(axis,[eᵢ.eleobj for eᵢ∈o];kwargs...)
 function update_drawing(axis,o::AbstractVector{Teleobj},oldmut,opt, Λ,X,U,A,t,SP,dbg) where{Teleobj<:ElementCostAndConstraint{NSO,TargetElement,λxinod,λuinod}} where{NSO,TargetElement,λxinod,λuinod} 
