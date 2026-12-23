@@ -481,7 +481,7 @@ Hold(nod::Vector{Node};field::Symbol,λfield::Symbol=Symbol(:λ,field)) =
 """
     ElementCostAndConstraint{TargetElement,λinod,λfield,Nu,Treq,Tg,Tgargs,Tmode} <: AbstractElement
 
-An element to apply a single costs and multiple physical and optimisation equality and inequality constraints 
+An element that applies a single cost and multiple physical and optimisation equality and inequality constraints 
 on the element-results of another "target" element. The target element must *not* be added separately to the model.  
 Instead, the `TargetElement`, and the named arguments to the target element are provided as input to the 
 `ElementCostAndConstraint` constructor.

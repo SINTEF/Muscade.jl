@@ -99,11 +99,9 @@ function addin!{mission}(out::AssemblyDirect,asm,iele,scale,eleobj::Acost,A::SVe
     if     mission==:matrices     P=2
     elseif mission==:vectors      P=1
     end
-    _,_,∂A  = variate{P}(A)
-#    ø   = nothing
-#    C,_ = getlagrangian(eleobj,ø,ø,ø,∂A,ø,ø ,dbg)
-    C,_ = getlagrangian(eleobj,∂A,nothing,dbg)
-    ∇ₐC = ∂{P,Na}(C)
+    _,_,∂A  = variate{P}(A,scale=scale.A)
+    C,_     = getlagrangian(eleobj,∂A,nothing,dbg)
+    ∇ₐC     = ∂{P,Na}(C)
     isassigned(out.L1[ind.A],1) && add_value!(out.L1[ind.A][1],asm[arrnum(ind.A)],iele,∇ₐC)
     if mission==:matrices
         isassigned(out.L2[ind.A,ind.A],1,1) && add_∂!{1}(out.L2[ind.A,ind.A][1,1],asm[arrnum(ind.A,ind.A)],iele,∇ₐC)
@@ -119,32 +117,34 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
                                 A::            SVector{Na} ,t,Δt,SP,dbg) where{mission,NDΛ,NDX,NDU,NDA,NDX_,NDU_,Nx,Nu,Na,Eleobj} 
     @assert NDX_≥NDX
     @assert NDU_≥NDU
-    if     mission==:matrices     P=1
-    elseif mission==:vectors      P=0
-    end
+    mat                = mission==:matrices
+    
     if NDA == 1
         _,_,(∂X,∂U,∂A) = variate{1}((X,U,A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A)) 
-        R,FB     = getresidual(eleobj, ∂X,∂U,∂A,t,SP,dbg) 
+        R,FB           = getresidual(eleobj, ∂X,∂U,∂A,t,SP,dbg) 
     else
-        _,_,(∂X,∂U)   = variate{1}((X,U ),scale=(AllElements(scale.X),AllElements(scale.U)))
-        R,FB     = getresidual(eleobj, ∂X,∂U,  A,t,SP,dbg)
-    end        
-    ndof   = (Nx, Nx, Nu, Na)
-    nder   = (NDΛ,NDX,NDU,NDA)
-    iλ     = 1:Nx
-    Lλ     = out.L1[ind.Λ]
-    isassigned(Lλ,1) && add_value!(Lλ[1] ,asm[arrnum(ind.Λ)],iele,R,iλ;Δt)   
-    if mission==:matrices
-        pβ       = 0
-        for β∈xua, βder=1:nder[β]
-            iβ   = pβ.+(1:ndof[β])
-            pβ  += ndof[β]
-            Lλβ  = out.L2[ind.Λ,β]
-            Lβλ  = out.L2[β,ind.Λ]
-            isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele,R,iλ,iβ;Δt)
-            isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele,R,iλ,iβ;Δt)
-        end
-    end 
+        _,_,(∂X,∂U)    = variate{1}((X,U ),scale=(AllElements(scale.X),AllElements(scale.U)))
+        R,FB           = getresidual(eleobj, ∂X,∂U,  A,t,SP,dbg)
+    end    
+    R                .*= scale.X    
+    L                  = Λ∘₁R
+    iΛ                 = 1:Nx
+    Lλ                 = out.L1[ind.Λ]
+    isassigned(Lλ,1) && add_value!(Lλ[1] ,asm[arrnum(ind.Λ)],iele,R,iΛ;Δt)   
+
+    ndof               = (Nx, Nx, Nu, Na )
+    nder               = (NDΛ,NDX,NDU,NDA)
+    pβ                 = 0
+    for β∈xua, βder=1:nder[β]
+        iβ             = pβ.+(1:ndof[β])
+        pβ            += ndof[β]
+               Lβ      = out.L1[β      ]
+        mat && (Lλβ    = out.L2[ind.Λ,β])
+        mat && (Lβλ    = out.L2[β,ind.Λ])
+                isassigned(Lβ ,βder  ) && add_∂!{1                 }(Lβ[ βder  ],asm[arrnum(β      )],iele,L,iβ   ;Δt)
+        mat && (isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele,R,iΛ,iβ;Δt))
+        mat && (isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele,R,iΛ,iβ;Δt))
+    end
 end
 struct   DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA} end
 function DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA}(out,asm,L,iele,Δt,class=λxua) where{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA}
@@ -195,31 +195,25 @@ end
 
 
 
-
 function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,o::ElementCostAndConstraint{NSO,TargetElement,λxinod,λuinod},no_second_order::Val{true}, 
                            Λ::NTuple{1   ,SVector{Nx}},
                            X::NTuple{NDX_,SVector{Nx}},
                            U::NTuple{NDU_,SVector{Nu}},
                            A::            SVector{Na} ,t,Δt,SP,dbg) where{mission,NDΛ,NDX,NDU,NDA,NSO,TargetElement,λxinod,λuinod,NDX_,NDU_,Nx,Nu,Na} 
-    @assert NDX_≥NDX
+    @assert NDX_≥NDX   # NDX_ what the State has. NDX what the solver requires
     @assert NDU_≥NDU
-    local L
-    iλX,ieX,iλU,ieU,iλA,ieA = dofpartition(typeof(o)) 
-    Nλx,Nλu                 = length(iλX),length(iλU)
-    ieΛ,Nλ                  = ieX,Nx                  
-    N∂                      = Nx*NDX_+Nu*NDU_+Na*NDA
 
-    if     mission==:matrices     
-        P                   = 2
-        R                   = MVector{Nx,∂ℝ{1,N∂,𝕣}}(undef)
-        L                   = ∂ℝ{2,N∂}(∂ℝ{1,N∂}(0.))
-    elseif mission==:vectors      
-        P                   = 1
-        R                   = MVector{Nx,𝕣}(undef)
-        L                   = ∂ℝ{1,N∂}(0.)
-    end
+    iλX,ieX,iλU,ieU,_,_  = dofpartition(typeof(o)) # Lag mults for X-constraints, Xdofs of target element, Lag mults for U-constraints, Udofs of target element
+    Nλx                  = length(iλX)
+    N∂                   = Nx*NDX_+Nu*NDU_+Na*NDA # differentiation of L wrt Λ done the har way, since we compute R
+    ndof                 = (Nx,Nx, Nu, Na )
+    nder                 = (0, NDX_,NDU_,NDA)
+    mat                  = mission == :matrices
+    P                    = mat ? 2 : 1
+    R                    = mat ? MVector{Nx,∂ℝ{1,N∂,𝕣}}(undef) : MVector{Nx,𝕣}(undef)
 
-    if     NDA == 1  
+    
+    if     NDA == 1      # traverse target element to get R[ieX] and eleres
         class            = xua
         _,_,(∂X,∂U,∂A)   = variate{1}((X,U,A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A))
         ∂eX              = getsomedofs(∂X,ieX) 
@@ -232,65 +226,67 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,o:
         ∂eU              = getsomedofs(∂U,ieU) 
         R[ieX],FB,eleres = getresidual(o.eleobj, ∂eX,∂eU, A,t,SP,(dbg...,via=:ElementDofAndConstraintAccelerator),o.req.eleres)  
     end
+    eleres_e             = revariate{P}(eleres)                     # eleres is adiffed to order 1
+    eleres_P             = to_order{P,N∂}(eleres)                   # set up shop for chainrule
 
-    if o.gap ≠ nothing    
-        mode           = o.mode(t)
-        γ              = default{:γ}(SP,0.)
-        gap            = o.gap(eleres,t,o.gapargs...)
+    if o.gap ≠ nothing     # if we have any X- or U-constraints, compute `gap` from eleres, adiffed to 1st order in X,U,A
+        mode             = o.mode(t)
+        γ                = default{:γ}(SP,0.)
+        gap_e            = o.gap(eleres_e,t,o.gapargs...)
+        gap              = chainrule(gap_e,eleres_P)   # compute gap to order P because of U-constraints - unnecessary for X-constraints
     else
-        mode,gap       = nothing,nothing
+        mode,gap         = nothing,nothing
     end
-    for iλ ∈ iλX
-        mᵢ         = mode[iλ]
-        gapᵢ       = value{P}(gap[iλ])
-        gapᵢ∂x     = ∂{1,N∂}( gap[iλ])[ieX]
-        λᵢ         = to_order{P-1,N∂}(∂0(∂X)[iλ])  
-        if       mᵢ==:equal;    R[iλ] = -        gapᵢ   ;   R[ieX] .-= λᵢ .* gapᵢ∂x     
-        elseif   mᵢ==:positive; R[iλ] = -∂KKT(λᵢ,gapᵢ,γ);   R[ieX] .-= λᵢ .* gapᵢ∂x 
-        elseif   mᵢ==:off;      R[iλ] = -     λᵢ                                
+    for iλXᵢ ∈ iλX       # handle X-constraints to get R[iλX]
+        mᵢ               = mode[iλXᵢ]
+        gapᵢ             = to_order{P-1,N∂}(gap[iλXᵢ])
+        gapᵢ∂x           = ∂{P,N∂}(gap[iλXᵢ])[ieX]
+        λXᵢ              = to_order{P-1,N∂}(∂0(∂X)[iλXᵢ])
+        if       mᵢ==:equal;    R[iλXᵢ] = -         gapᵢ   ;   R[ieX] .-= λXᵢ .* gapᵢ∂x     
+        elseif   mᵢ==:positive; R[iλXᵢ] = -∂KKT(λXᵢ,gapᵢ,γ);   R[ieX] .-= λXᵢ .* gapᵢ∂x 
+        elseif   mᵢ==:off;      R[iλXᵢ] = -     λXᵢ                                
         end
     end
 
-    Lλ                   = out.L1[ind.Λ]
-    # out[asm[iasm,iele]] += R[ia]
-    isassigned(Lλ,1) && add_value!(Lλ[1] ,asm[arrnum(ind.Λ)],iele,R;Δt) #  I have a vector R from o.eleobj, and I assemble it at the end of o's vector
-    if mission==:matrices 
-        ndof             = (Nλ, Nx, Nu, Na )
-        nder             = (1,  NDX,NDU,NDA)
-        iα               = 1:Nx
+    R                  .*= scale.X  # scale R 
+
+    Lλ                   = out.L1[ind.Λ] # add in Lλ (aka R), Lβλ, Lλβ.  All other Lα and Lαβ added by DirectXUA_lagrangian_addition! with NDΛ=0
+    isassigned(Lλ,1) && add_value!(Lλ[1] ,asm[arrnum(ind.Λ)],iele,R;Δt) 
+    if mat
+        iλ               = 1:Nx
         pβ               = 0
         for β∈class, βder=1:nder[β]
             iβ           = pβ.+(1:ndof[β])   # which of R's partials to pick
             pβ          += ndof[β]
             Lλβ          = out.L2[ind.Λ,β]
             Lβλ          = out.L2[β,ind.Λ]
-            # ∀ i,j out[asm[iasm[i]+length(ia)*idasm[j]-1,iele]] += a[iα[i]].dx[iβ[j]]  
-            isassigned(Lλβ,1,βder) && add_∂!{1,:plus,:notranspose}(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele,R,iα,iβ;Δt)  
-            isassigned(Lβλ,βder,1) && add_∂!{1,:plus,  :transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele,R,iα,iβ;Δt)  
+            isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele,R ,iλ,iβ;Δt)  
+            isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele,R ,iλ,iβ;Δt)  
         end
     end
 
-    if typeof(o.cost)  ≠ Nothing  
-        eleres_e       = revariate{P}(eleres)                     # eleres is adiffed to order 1, eleres_e to order P
-        eleres_P       = to_order{P,N∂}(eleres)
-        cost_e         = o.cost(eleres_e,t,o.costargs...)         #             with Pth order derivative of cost wrt eleres
-        cost           = chainrule(cost_e,eleres_P)               # approximate with Pth order derivative of cost wrt X,U,A
-        L             += cost
+    L                    = ∂0(Λ)∘₁R # where Λ is not addiffed, terms lost due to this have been handled above
+
+    if typeof(o.cost)    ≠ Nothing  # costs on element results
+        cost_e           = o.cost(eleres_e,t,o.costargs...)         #             with Pth order derivative of cost wrt eleres_e
+        cost             = chainrule(cost_e,eleres_P)               # approximate with Pth order derivative of cost wrt X,U,A
+        L               += cost
     else
-        cost           = nothing
+        cost             = nothing
     end
 
-    for iλ ∈ iλU
-        mᵢ,gapᵢ = mode[iλ+Nλx],gap[iλ+Nλx]
-        λᵢ      = to_order{P,N∂}(∂0(U)[iλ]) 
-        L -=if   mᵢ==:equal;        λᵢ*gapᵢ     
-        elseif   mᵢ==:positive; KKT(λᵢ,gapᵢ,γ) 
-        elseif   mᵢ==:off;      0.5*(λᵢ * λᵢ) 
+    for iλUᵢ ∈ iλU   # U-constraints
+        mᵢ               = mode[Nλx+iλUᵢ] 
+        λUᵢ              = to_order{P,N∂}(∂0(∂U)[iλUᵢ])   # λUᵢ,  adiffed wrt X,U,A, to order P
+        gapᵢ             = gap[Nλx+iλUᵢ]                  # gap is already to order 1→P
+        L -=if   mᵢ==:equal;        λUᵢ*gapᵢ     
+        elseif   mᵢ==:positive; KKT(λUᵢ,gapᵢ,γ) 
+        elseif   mᵢ==:off;      .5*(λUᵢ*λUᵢ    ) 
         end
     end
 
-    DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,0,NDX,NDU,NDA}(out,asm,L,iele,Δt)
     local ☼eleres,☼cost,☼mode,☼gap
+    DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,0,NDX,NDU,NDA}(out,asm,L,iele,Δt)
 end
 
 
