@@ -67,8 +67,6 @@ BeamCrossSection(;EA,EI₂=EI₂,EI₃=EI₃,GJ=GJ,μ=μ,ι₁=ι₁,w=0.,g̃=g�
 ## Static Euler beam element, with two nodes, four Gauss points and 12 degrees of freedom. 
 const ngp        = 4
 const ndim       = 3
-const nXdof      = 12
-const nUdof      = 3
 const nXnod      = 2;
 
 # Shape functions for a beam element with support ζ∈[-1/2,1/2].                          
@@ -151,12 +149,10 @@ end;
 # Define nodes, classes, and field names of dofs
 Muscade.doflist(     ::Type{EulerBeam3D{Mat,false}}) where{Mat} = 
         (inod = (1,1,1,1,1,1, 2,2,2,2,2,2), 
-         #class= ntuple(i->:X,nXdof), # not typestable
          class= (:X,:X,:X,:X,:X,:X,:X,:X,:X,:X,:X,:X), 
          field= (:t1,:t2,:t3,:r1,:r2,:r3, :t1,:t2,:t3,:r1,:r2,:r3) )
 Muscade.doflist(     ::Type{EulerBeam3D{Mat,true}}) where{Mat} = 
         (inod = (1,1,1,1,1,1, 2,2,2,2,2,2, 3,3,3), 
-         #class= (ntuple(i->:X,nXdof)...,ntuple(i->:U,nUdof)...),  # not typestable
          class= (:X,:X,:X,:X,:X,:X,:X,:X,:X,:X,:X,:X,:U,:U,:U),  
          field= (:t1,:t2,:t3,:r1,:r2,:r3, :t1,:t2,:t3,:r1,:r2,:r3,  :t1,:t2,:t3) )
 

@@ -52,9 +52,7 @@ AxisymmetricBarCrossSection(;EA,μ,w=0.,g̃=g̃_default,Caₜ=0.,Clₜ=0.,Cqₜ=
 
 const ngp        = 4 # Number of Gauss points
 const ndim       = 3 # Number of dimensions
-const nXdof      = 6 # Number of X-class degrees of freedom
 const nXnod      = 2 # Number of X-class nodes
-const nUdof      = 3;# Number of U-class degrees of freedom   
 
 # Shape functions
 ψ₁(ζ) = -ζ + 1/2          
