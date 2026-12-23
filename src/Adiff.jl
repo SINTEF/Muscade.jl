@@ -547,3 +547,99 @@ which only compares values, in keeping with the principle that `∂ℝ` must beh
 isapprox_dbg(a::R,b::R;kwargs...) where{R<:∂ℝ} = isapprox_dbg(a.x,b.x;kwargs...)  && all(isapprox_dbg.(a.dx,b.dx;kwargs...))
 isapprox_dbg(a::𝕣,b::𝕣;kwargs...)              = isapprox(    a,  b   ;kwargs...)
 isapprox_dbg(a::AbstractArray{R},b::AbstractArray{R};kwargs...) where{R<:∂ℝ} = all(isapprox_dbg.(a,b;kwargs...))
+
+
+# ── Type-stabilizing macro ───────────────────────────────────────────────────
+_stab_is_if(ex) = ex isa Expr && (ex.head == :if || ex.head == :elseif)
+
+_stab_last_expr(b) = begin
+    b isa Expr && b.head == :block || return b
+    args = filter(a -> !(a isa LineNumberNode), b.args)
+    isempty(args) ? nothing : args[end]
+end
+
+# RHS of an assignment, or the expression itself
+_stab_val_expr(e) = (e isa Expr && e.head == :(=)) ? e.args[2] : e
+
+# Wrap the last expression of a branch body in convert(T, …)
+function _stab_wrap_branch(b, T)
+    if b isa Expr && b.head == :block
+        args = copy(b.args)
+        for i in length(args):-1:1
+            if !(args[i] isa LineNumberNode)
+                last = args[i]; v = _stab_val_expr(last)
+                args[i] = last isa Expr && last.head == :(=) ?
+                    Expr(:(=), last.args[1], :(convert($T, $v))) :
+                    :(convert($T, $v))
+                break
+            end
+        end
+        return Expr(:block, args...)
+    else
+        v = _stab_val_expr(b)
+        return b isa Expr && b.head == :(=) ?
+            Expr(:(=), b.args[1], :(convert($T, $v))) :
+            :(convert($T, $v))
+    end
+end
+
+# Collect the value expression of every branch in an if/elseif/else chain
+function _stab_collect_vals(ex, vals)
+    if _stab_is_if(ex)
+        push!(vals, _stab_val_expr(_stab_last_expr(ex.args[2])))
+        length(ex.args) >= 3 && _stab_collect_vals(ex.args[3], vals)
+    else
+        push!(vals, _stab_val_expr(_stab_last_expr(ex)))
+    end
+    return vals
+end
+
+# Recursively wrap every branch of an if/elseif/else chain
+function _stab_wrap_all(ex, T)
+    _stab_is_if(ex) || return _stab_wrap_branch(ex, T)
+    cond     = ex.args[1]
+    new_then = _stab_wrap_branch(ex.args[2], T)
+    new_else = length(ex.args) >= 3 ? _stab_wrap_all(ex.args[3], T) : nothing
+    return new_else === nothing ? Expr(ex.head, cond, new_then) :
+                                  Expr(ex.head, cond, new_then, new_else)
+end
+
+"""
+    @stab if cond ... [elseif ...] [else ...] end
+
+Type-stabilize an if/elseif/else chain. Every branch's final expression is
+wrapped in `convert(T, …)` where `T = promote_type(typeof(val₁), typeof(val₂), …)`
+is computed from each branch's value. Since `typeof` on a concretely-typed
+expression is resolved at compile time, `T` is a compile-time constant and all
+branches yield the same concrete type.
+
+# Example
+```julia
+@stab if x > 0
+    y = x        # x :: ∂ℝ  →  y :: ∂ℝ
+else
+    y = 0.0      # 0.0 :: 𝕣  →  y :: ∂ℝ  (auto-converted)
+end
+# Without @stab: y :: Union{∂ℝ, 𝕣}   (type-unstable)
+# With    @stab: y :: ∂ℝ              (type-stable)
+```
+
+!!! Note
+    Branch value expressions must be resolvable in the enclosing scope —
+    they cannot depend on variables local to a *different* branch.
+    Hoist such variables above the `@stab` block if needed.
+"""
+macro stab(ex)
+    _stab_is_if(ex) || error("@stab expects an if-expression, got head=",
+                              ex isa Expr ? ex.head : typeof(ex))
+    vals = _stab_collect_vals(ex, [])
+    length(vals) < 2 && return esc(ex)          # nothing to promote against
+
+    Tvar   = gensym("stabT")
+    T_expr = Expr(:call, :promote_type, [:(typeof($v)) for v in vals]...)
+
+    esc(quote
+        $Tvar = $T_expr
+        $(_stab_wrap_all(ex, Tvar))
+    end)
+end

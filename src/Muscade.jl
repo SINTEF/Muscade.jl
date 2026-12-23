@@ -26,6 +26,7 @@ module Muscade
     include("Adiff.jl")
     export  ∂ℝ #\partial\BbbR
     export  value,VALUE,∂,value_∂ # \partial, \nabla
+    export  @stab
     public  precedence,npartial #,norm
 
     include("Taylor.jl")
