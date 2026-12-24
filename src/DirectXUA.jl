@@ -120,14 +120,14 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
     mat                = mission==:matrices
     
     if NDA == 1
-        _,_,(∂X,∂U,∂A) = variate{1}((X,U,A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A)) 
+        P,N,(∂X,∂U,∂A) = variate{1}((X,U,A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A)) 
         R,FB           = getresidual(eleobj, ∂X,∂U,∂A,t,SP,dbg) 
     else
-        _,_,(∂X,∂U)    = variate{1}((X,U ),scale=(AllElements(scale.X),AllElements(scale.U)))
+        P,N,(∂X,∂U)    = variate{1}((X,U ),scale=(AllElements(scale.X),AllElements(scale.U)))
         R,FB           = getresidual(eleobj, ∂X,∂U,  A,t,SP,dbg)
     end    
-    R                .*= scale.X    
-    L                  = Λ∘₁R
+    R                  = R .* scale.X    
+    ∇L                 = ∂{P,N}(Λ[1]∘₁R)
     iΛ                 = 1:Nx
     Lλ                 = out.L1[ind.Λ]
     isassigned(Lλ,1) && add_value!(Lλ[1] ,asm[arrnum(ind.Λ)],iele,R,iΛ;Δt)   
@@ -141,9 +141,9 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
                Lβ      = out.L1[β      ]
         mat && (Lλβ    = out.L2[ind.Λ,β])
         mat && (Lβλ    = out.L2[β,ind.Λ])
-                isassigned(Lβ ,βder  ) && add_∂!{1                 }(Lβ[ βder  ],asm[arrnum(β      )],iele,L,iβ   ;Δt)
-        mat && (isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele,R,iΛ,iβ;Δt))
-        mat && (isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele,R,iΛ,iβ;Δt))
+               isassigned(Lβ, βder  ) && add_value!(                Lβ[ βder  ],asm[arrnum(β      )],iele,∇L,   iβ;Δt)
+        mat && isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele, R,iΛ,iβ;Δt)
+        mat && isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele, R,iΛ,iβ;Δt)
     end
 end
 struct   DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA} end
