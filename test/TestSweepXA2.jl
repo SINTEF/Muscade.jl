@@ -74,17 +74,17 @@ xwrong2         = getdof(statewrong2;field=:tx1,nodID=[node])[1,:]
 xtarget1        = getdof(statetarget1;field=:tx1,nodID=[node])[1,:]
 xtarget2        = getdof(statetarget2;field=:tx1,nodID=[node])[1,:]
 
-#Mission: Adjust the damping in the green modeloptim to match the red measurements
-using GLMakie
-fig       = Figure(size = (1000,800))
-axeX      = Axis(fig[1,1])
-scatter!(axeX,t1,xtarget1,color=:red)
-lines!(  axeX,t1,xfitted1,color=:black)
-lines!(  axeX,t1,xwrong1,color=:lightgreen)
-scatter!(axeX,t2,xtarget2,color=:red)
-lines!(  axeX,t2,xfitted2,color=:black)
-lines!(  axeX,t2,xwrong2,color=:lightgreen)
-display(fig)
+# Mission: Adjust the damping in the green modeloptim to match the red measurements
+# using GLMakie
+# fig       = Figure(size = (1000,800))
+# axeX      = Axis(fig[1,1])
+# scatter!(axeX,t1,xtarget1,color=:red)
+# lines!(  axeX,t1,xfitted1,color=:black)
+# lines!(  axeX,t1,xwrong1,color=:lightgreen)
+# scatter!(axeX,t2,xtarget2,color=:red)
+# lines!(  axeX,t2,xfitted2,color=:black)
+# lines!(  axeX,t2,xwrong2,color=:lightgreen)
+# display(fig)
 
 @testset "StaticX" begin
     @test  A ≈ [log10(0.4)-log10(0.6)] rtol= 1e-8
