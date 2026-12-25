@@ -102,8 +102,8 @@ end
 
 function Xdiffedresidual(o::ElementCostAndConstraint{NSO,TargetElement,λxinod,λuinod}, 
                            X::NTuple{NDX,SVector{Nx}},
-                           U::NTuple{1  ,SVector{Nu}},
-                           A::           SVector{Na} ,t,SP,dbg) where{NSO,TargetElement,λxinod,λuinod,NDX,Nx,Nu,Na} 
+                           U::NTuple{1,SVector{Nu}},
+                           A::         SVector{Na} ,t,SP,dbg) where{NSO,TargetElement,λxinod,λuinod,NDX,Nx,Nu,Na} 
 
     nλX, neX         = length(λxinod), getndof(TargetElement,:X) 
     nλU, neU         = length(λuinod), getndof(TargetElement,:U) 
@@ -116,27 +116,20 @@ function Xdiffedresidual(o::ElementCostAndConstraint{NSO,TargetElement,λxinod,�
     eU               = getsomedofs(U,ieU) 
     R[ieX],FB,eleres = getresidual(o.eleobj, eX,eU, A,t,SP,(dbg...,via=:ElementDofAndConstraintAccelerator),o.req.eleres)  
 
-    P = precedence(X)
-
     if typeof(o.gap) ≠ Nothing 
-        eleres_2     = to_order{P+1,Nx+1}(eleres)
-        eleres_e     = revariate{P+1}(eleres)
         γ            = default{:γ}(SP,0.)
-        gap_e        = o.gap(eleres_e,t,o.gapargs...) 
-        gap          = chainrule(gap_e,eleres_2)
+        λ            = ∂0(X)[iλX] 
+        gap          = o.gap(eleres,t,o.gapargs...)           
+        gap∂x        = ∂{1,Nx+1}(gap)[:,ieX]  # approximation, because gap∂x has no derivative
         mode         = o.mode(t) 
-        for iλXᵢ ∈ iλX 
-            mᵢ       = mode[iλXᵢ]
-            gapᵢ     = to_order{P,Nx+1}(gap[iλXᵢ])
-            gapᵢ∂x   = ∂{P+1,Nx+1}(gap[iλXᵢ])[ieX]
-            λXᵢ      = to_order{P,Nx+1}(∂0(X)[iλXᵢ])
-            if      mᵢ==:equal;    R[iλXᵢ] = -        gapᵢ    ; R[ieX] -= λXᵢ.*gapᵢ∂x        
-            elseif  mᵢ==:positive; R[iλXᵢ] = -∂KKT(λXᵢ,gapᵢ,γ) ; R[ieX] -= λXᵢ.*gapᵢ∂x       
-            elseif  mᵢ==:off;      R[iλXᵢ] = -     λXᵢ            
+        for iλ ∈ eachindex(iλX) 
+            λᵢ,mᵢ,gapᵢ,gapᵢ∂x = λ[iλ],mode[iλ],gap[iλ],gap∂x[iλ,:]
+            if      mᵢ==:equal;    R[iλ ] = -        gapᵢ    ; R[ieX] -= λᵢ.*gapᵢ∂x        
+            elseif  mᵢ==:positive; R[iλ ] = -∂KKT(λᵢ,gapᵢ,γ) ; R[ieX] -= λᵢ.*gapᵢ∂x       
+            elseif  mᵢ==:off;      R[iλ ] = -     λᵢ            
             end
         end
     end   
-
     return SVector(R),FB
 end
 

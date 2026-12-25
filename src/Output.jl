@@ -139,7 +139,6 @@ function extractkernel!(iele::AbstractVector{𝕫},eleobj::Vector{E},dis::Eletyp
         e
     end for i∈iele, (istep,s)∈enumerate(state)]
 end
-
 """
     eleres = getresult(state,req,els)
 

@@ -38,6 +38,7 @@ _,Nzn,(Λn,Xn,Un,An)  = variate((λn,xn,un,an))
 
 ∇L_naked   = [-438861.13074456755, 9278.602091074139, 1.871510789932893e6, -86753.51732058081, 8308.805033394932, 1.5339992031591167e6, -2.5203831430346757e7, 1.4419282612793995e6]
 r_naked    = ∇L_naked[SVector(1,2,3)] 
+
 el_naked   = ElementCostAndConstraint(model_naked.nod;TargetElement=AnchorLine, elementkwargs=(Δxₘtop=[5.,0,0], xₘbot=[250.,0], L=290., buoyancy=-5e3),req=@request(Fh) ) 
 L,FB       = Muscade.lagrangian(el_naked, Λn,Xn,Un,An, 0.,nothing,(;naked=true))                 
 @testset "lagrangian naked" begin
@@ -71,10 +72,11 @@ end
 
 ∇L_Xconstraint = [-1.926851845351649e11, 2.3221912378082836e10, -4.909682577367074e8, -9.902918379835745e10, -7.62996816062726e10, 3.3129419089208664e10, -1.0430356765960333e9, -2.028735837473837e11, 9.611778704183535e12, -5.379682903546137e11]
 r_Xconstraint  = ∇L_Xconstraint[SVector{4}(1:4)]
-K_Xconstraint = [ 0.0                   2.322235123921358e10 -4.9097753633879846e8 -9.903105530914738e10  0.0;  # the famous fifth column: corresponding to δr of Newmark-β adiffing
-                  2.322235123921358e10 -1.3993483896652722e9  2.9585699251420274e7  5.967481445336294e9   0.0; 
-                 -4.9097753633879846e8  2.9585699251420274e7 -623732.5145647092    -1.2616255800593707e8  0.0; 
-                 -9.903105530914738e10  5.967481445336294e9  -1.2616255800593707e8 -2.5446995498142075e10 0.0]
+K_Xconstraint  = [ -0.0            2.32224e10    -4.90978e8    -9.90311e10   0.0;  # the famous fifth column: corresponding to δr of Newmark-β adiffing
+                   2.32224e10      26446.5       -521.472      -1.12679e5    0.0;
+                  -4.90978e8      -521.472        1792.85       7037.43      0.0;
+                  -9.90311e10     -1.12679e5      7037.43       1.63964e6    0.0]
+
 
 ## lagrangian with Xconstraint
 
@@ -118,21 +120,18 @@ t,Δt                           = 0.,1.
 SP                             = nothing
 Muscade.addin!{:matrices}(out,asmᵢ,iele,scale,model_Xconstraint.eleobj[1][1],Val(true),(λ,),x,u,a,t,Δt,SP,(;Xconstraint=true))
 
-using Printf
-
  @testset "addin! DirectXUA Xconstraint" begin
      @test out.L1[iλ][1] ≈ r_Xconstraint
      @test out.L1[ix][1] ≈ [0.0, 0.0, 0.0, 0.0]
      @test out.L1[iu][1] ≈ Float64[]
      @test out.L1[ia][1] ≈ [0.0, 0.0]
 
-     @test out.L2[iλ,ix][1,1] ≈ K_Xconstraint[:,1:4]  rtol = 1e-6
+     @test out.L2[iλ,ix][1,1] ≈ K_Xconstraint[:,1:4] rtol = 1e-6
      @test out.L2[ix,iλ][1,1] ≈ K_Xconstraint[:,1:4]' rtol = 1e-6
      
      @test out.L2[iλ,iu][1,1] ≈ Matrix{Float64}(undef, 4, 0)
      @test out.L2[iu,iλ][1,1] ≈ Matrix{Float64}(undef, 0, 4)
-#    @test out.L2[iλ,ia][1,1] ≈ [6.73599e12           -3.8537e11;             7.67097e6           -4.38861e5;            -162183.0              9278.6;             -3.27126e7              1.87151e6] rtol = 1e-5
-     @test out.L2[iλ,ia][1,1] ≈ [6.735986859485705e12 -3.853703690703298e11; -4.059017225643196e11 2.3221912378082836e10; 8.5817592580282135e9 -4.909682577367074e8; 1.7309563326847083e12 -9.902918379835745e10] rtol = 1e-5
+     @test out.L2[iλ,ia][1,1] ≈ [6.73599e12    -3.8537e11; 7.67097e6 -4.38861e5; -162183.0 9278.6; -3.27126e7      1.87151e6] rtol = 1e-5
      @test out.L2[ia,iλ][1,1] ≈ out.L2[iλ,ia][1,1]'
 
      @test out.L2[ix,ix][1,1] ≈ [0.0 0.0 0.0 0.0; 0.0 0.0 0.0 0.0; 0.0 0.0 0.0 0.0; 0.0 0.0 0.0 0.0]
@@ -250,8 +249,8 @@ iλ,ix,iu,ia=1,2,3,4
      @test out.L1[ix][1] ≈  [0.0, 0.0]
      @test out.L1[ix][2] ≈  [0.0, 0.02] 
      @test out.L1[ix][3] ≈  [0,0]
-     @test out.L1[iu][1] ≈  [-0.1, 0.0]
-     @test out.L1[ia][1] ≈  [-0.1842068074395237] rtol = 1e-5
+     @test out.L1[iu][1] ≈  [0.0, 0.0]
+     @test out.L1[ia][1] ≈  [0.046051701859880924] rtol = 1e-5
 
      @test out.L2[iλ,ix][1,1] ≈ [0 0;0 1]
      @test out.L2[iλ,ix][1,2] ≈ [0 -0.02;0 .1] rtol = 1e-5
