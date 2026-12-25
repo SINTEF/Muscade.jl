@@ -39,7 +39,7 @@ initialstate    = initialize!(model; time=-0.001);</code></pre><p>Solve eigenval
     Solving Eigenvalues
 
 
-    EigX{Real} time:   17 [s]
+    EigX{Real} time:   11 [s]
 <span class="sgr36"><span class="sgr1">Muscade done.</span></span></code></pre><p>Solving direct problem in time-domain</p><pre><code class="language-julia hljs">state           = solve(SweepX{2};initialstate,time=timed,verbose=false);
 maxNegativeDisp = abs(minimum(getdof(state,field=:t2)))
 field           = beamfield(state, model, nodid, eleid)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(::Muscade.Toolbox.var&quot;#field#141&quot;{Bool, Vector{Vector{Muscade.VectorInterpolator{12, Vector{Float64}, Matrix{Float64}}}}, Vector{Vector{Muscade.VectorInterpolator{12, Vector{Float64}, Matrix{Float64}}}}, Vector{Float64}, Vector{@NamedTuple{j::Int64, s1::Float64, L::Float64, rₘ::StaticArraysCore.SMatrix{3, 3, Float64, 9}, cₘ::StaticArraysCore.SVector{3, Float64}, tgₘ::StaticArraysCore.SVector{3, Float64}, ζgp::StaticArraysCore.SVector{4, Float64}, lagd::NTuple{4, Float64}, ngp::Int64}}, Float64, Vector{Float64}, Vector{Vector{Float64}}, Vector{Vector{Muscade.VectorInterpolator{101, Vector{Float64}, Matrix{Float64}}}}}) (generic function with 1 method)</code></pre><p>Prepare inverse model</p><pre><code class="language-julia hljs">Δt      = 0.003
@@ -119,11 +119,11 @@ println(&quot; %&quot;)</code></pre><pre class="documenter-example-output"><code
     Solving Eigenvalues
 
 
-    EigX{Real} time:   11 [s]
+    EigX{Real} time:  7162 [ms]
 <span class="sgr36"><span class="sgr1">Muscade done.</span></span>
 
 
-Maximum deviation of eigenfrequency (for the 15 first modes): 0.12749902534371693 %</code></pre><p>DirectXUA analysis</p><pre><code class="language-julia hljs">stateXU         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[timei],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">
+Maximum deviation of eigenfrequency (for the 15 first modes): 0.12712300125512133 %</code></pre><p>DirectXUA analysis</p><pre><code class="language-julia hljs">stateXU         = solve(DirectXUA{2,0,0};primerstate=[initialstate_inv], time=[timei],verbose=true,maxΔx=1e-1,maxΔu=1e0,maxΔλ=Inf, maxiter=20);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">
 
 
 <span class="sgr36"><span class="sgr1">Muscade:</span> DirectXUA{2, 0, 0} solver</span>
@@ -133,85 +133,67 @@ Maximum deviation of eigenfrequency (for the 15 first modes): 0.1274990253437169
 
     Iteration   1
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=9.9e+03 ≤     Inf
-        maxₜ(|ΔX|)=2.5e+02 ≤ 1.0e-01
-        maxₜ(|ΔU|)=3.1e+02 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=8.1e+03 ≤     Inf
+        maxₜ(|ΔX|)=2.3e+02 ≤ 1.0e-01
+        maxₜ(|ΔU|)=1.6e+02 ≤ 1.0e+00
 
     Iteration   2
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=3.4e+04 ≤     Inf
-        maxₜ(|ΔX|)=9.3e+03 ≤ 1.0e-01
-        maxₜ(|ΔU|)=3.7e+02 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=2.2e+04 ≤     Inf
+        maxₜ(|ΔX|)=6.7e+03 ≤ 1.0e-01
+        maxₜ(|ΔU|)=1.0e+02 ≤ 1.0e+00
 
     Iteration   3
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=3.1e+04 ≤     Inf
-        maxₜ(|ΔX|)=4.6e+01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=1.3e+01 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=2.2e+04 ≤     Inf
+        maxₜ(|ΔX|)=4.5e+01 ≤ 1.0e-01
+        maxₜ(|ΔU|)=4.9e+00 ≤ 1.0e+00
 
     Iteration   4
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=1.0e+03 ≤     Inf
-        maxₜ(|ΔX|)=1.6e+00 ≤ 1.0e-01
-        maxₜ(|ΔU|)=1.8e+00 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=8.3e+02 ≤     Inf
+        maxₜ(|ΔX|)=1.3e+00 ≤ 1.0e-01
+        maxₜ(|ΔU|)=6.8e-01 ≤ 1.0e+00
 
     Iteration   5
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=5.2e+02 ≤     Inf
-        maxₜ(|ΔX|)=9.2e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=1.3e+00 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=5.1e+02 ≤     Inf
+        maxₜ(|ΔX|)=8.0e-01 ≤ 1.0e-01
+        maxₜ(|ΔU|)=5.1e-01 ≤ 1.0e+00
 
     Iteration   6
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=3.4e+02 ≤     Inf
-        maxₜ(|ΔX|)=5.8e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=1.0e+00 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=3.3e+02 ≤     Inf
+        maxₜ(|ΔX|)=5.1e-01 ≤ 1.0e-01
+        maxₜ(|ΔU|)=3.9e-01 ≤ 1.0e+00
 
     Iteration   7
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=2.3e+02 ≤     Inf
-        maxₜ(|ΔX|)=3.8e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=8.0e-01 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=2.2e+02 ≤     Inf
+        maxₜ(|ΔX|)=3.3e-01 ≤ 1.0e-01
+        maxₜ(|ΔU|)=3.1e-01 ≤ 1.0e+00
 
     Iteration   8
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=1.6e+02 ≤     Inf
-        maxₜ(|ΔX|)=2.6e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=6.3e-01 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=1.5e+02 ≤     Inf
+        maxₜ(|ΔX|)=2.2e-01 ≤ 1.0e-01
+        maxₜ(|ΔU|)=2.4e-01 ≤ 1.0e+00
 
     Iteration   9
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=1.2e+02 ≤     Inf
-        maxₜ(|ΔX|)=1.8e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=5.0e-01 ≤ 1.0e+00
+        maxₜ(|ΔΛ|)=1.1e+02 ≤     Inf
+        maxₜ(|ΔX|)=1.5e-01 ≤ 1.0e-01
+        maxₜ(|ΔU|)=1.9e-01 ≤ 1.0e+00
 
     Iteration  10
         Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=9.4e+01 ≤     Inf
-        maxₜ(|ΔX|)=1.3e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=4.5e-01 ≤ 1.0e+00
-
-    Iteration  11
-        Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=7.2e+01 ≤     Inf
-        maxₜ(|ΔX|)=1.1e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=4.3e-01 ≤ 1.0e+00
-
-    Iteration  12
-        Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=5.4e+01 ≤     Inf
+        maxₜ(|ΔΛ|)=8.4e+01 ≤     Inf
         maxₜ(|ΔX|)=1.0e-01 ≤ 1.0e-01
-        maxₜ(|ΔU|)=4.1e-01 ≤ 1.0e+00
+        maxₜ(|ΔU|)=1.5e-01 ≤ 1.0e+00
 
-    Iteration  13
-        Assembling, solving, decrementing.
-        maxₜ(|ΔΛ|)=4.2e+01 ≤     Inf
-        maxₜ(|ΔX|)=9.5e-02 ≤ 1.0e-01
-        maxₜ(|ΔU|)=4.0e-01 ≤ 1.0e+00
-
-    Converged in  13 iterations.
+    Converged in  10 iterations.
     nel=189, nvar=118400, nstep=128
-    DirectXUA{2, 0, 0} time:   47 [s]
+    DirectXUA{2, 0, 0} time:   32 [s]
 <span class="sgr36"><span class="sgr1">Muscade done.</span></span></code></pre><p>Compare direct vs inverse solutions at a few time snapshots Note: when it will be possible to extract results from ElementCostAndConstraint, use field(⋅,⋅) for both direct and inverse solution.</p><pre><code class="language-julia hljs">sgrid   = range(0, L, length=200)
 s_inv   = range(0, L, length=nnod)
 snapshots = 1:length(timei)÷15:length(timei)
@@ -238,4 +220,4 @@ if occursin(&quot;build&quot;, currentDir)
     save(normpath(joinpath(currentDir,&quot;..&quot;,&quot;src&quot;,&quot;assets&quot;,&quot;loadOnBeam.png&quot;)),fig)
 elseif occursin(&quot;examples&quot;, currentDir)
     save(normpath(joinpath(currentDir,&quot;loadOnBeam.png&quot;)),fig)
-end</code></pre><p><img src="assets/loadOnBeam.png" alt="Result"/></p><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="DecayAnalysis.html">« Estimating model parameters</a><a class="docs-footer-nextpage" href="TuningFork.html">Tuning vibrations of a tuning fork »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 8 December 2026 14:03">Tuesday 8 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+end</code></pre><p><img src="assets/loadOnBeam.png" alt="Result"/></p><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="DecayAnalysis.html">« Estimating model parameters</a><a class="docs-footer-nextpage" href="TuningFork.html">Tuning vibrations of a tuning fork »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 10:18">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
