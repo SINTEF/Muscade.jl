@@ -15,7 +15,7 @@ e     = addelement!(model,ExcentricRigidConnection,[MasterNode EmissaryNode])
 See also:  [`Hold`](@ref), [`DofConstraint`](@ref)
 """
 struct ExcentricRigidConnection <: AbstractElement end  
-@functor  with() compatibility(v,t,θ₀,r₀)= SVector( v[4] - (v[1] + r₀*(cos(θ₀+v[3])-cos(θ₀))), 
+@functor  with() compatibility(v,a,t,θ₀,r₀)= SVector( v[4] - (v[1] + r₀*(cos(θ₀+v[3])-cos(θ₀))), 
                                                     v[5] - (v[2] + r₀*(sin(θ₀+v[3])-sin(θ₀))))
 function ExcentricRigidConnection(nod::Vector{Node}) 
     c  = coord(nod)

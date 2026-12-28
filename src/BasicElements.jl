@@ -323,7 +323,7 @@ The sign convention is that each gap `g≥0` and each Lagrange multiplier `λ≥
 
 This element can generate three classes of constraints, depending on the input argument `λclass`.
 - `λclass=:X` Physical constraint.  In mechanics, the Lagrange multiplier dof is a 
-   generalized force, dual of the gap. The gap `Functor` must be of the form `gap(x,t,gargs...)`.
+   generalized force, dual of the gap. The gap `Functor` must be of the form `gap(x,a,t,gargs...)`.
 - `λclass=:U` Time varying optimisation constraint. For example: find `A`-parameters so that
    at all times, the response does not exceed a given criteria. The gap `Functor` must be of the form   
    `gap(x,u,a,t,gargs...)`.
@@ -346,19 +346,19 @@ return a `SVector{Nλ,𝕫}`.
 - `λclass::Symbol`               The class (`:X`,`:U` or `:A`) of the Lagrange multiplier. 
                                  See the explanation above for classes of constraints
 - `λfield::Symbol`               The field of the Lagrange multiplier.
-- `gap::Functor`                 The gap function.
+- `gap::Functor`                 The gap function, see the above explanation.
 - `gargs::NTuple=()` or `NamedTuple`  Additional inputs to the gap function.
 - `mode::Functor`                where `mode(t::ℝ) -> Symbol`, with value `:equal`, 
                                  `:positive` or `:off` at any time. An `:off` constraint 
                                  will set the Lagrange multiplier to zero. Applies to all `Nλ`
                                  constraints.
 
-# Example    TODO
+# Example    
 ```jldoctest; output = false
 using Muscade,StaticArrays
 model           = Model(:TestModel)
 n1              = addnode!(model,𝕣[0])
-@functor with() gap(x,    t)=SVector(x+.1)
+@functor with() gap(x,a   t)=SVector(x+.1)
 @functor with() res(x,u,a,t)=0.4x.+.08+.5x.^2)
 e1              = addelement!(model,DofConstraint,[n1],λclass=:X, 
                               λinod=(1,),λfield=(:λ1,), 
@@ -382,7 +382,7 @@ X               = state[1].X[2]
 See also: [`Hold`](@ref), [`ElementCostAndConstraint`](@ref), [`off`](@ref), [`equal`](@ref), [`positive`](@ref)
 """
 struct DofConstraint{λclass,Nλ,Nx,Nu,Na,λinod,λfield,xinod,xfield,uinod,ufield,ainod,afield,Tg<:Functor,Tgargs,Tmode<:Functor} <: AbstractElement
-    gap      :: Tg    # λclass==:X gap(x,t,gargs...) ,λclass==:U  gap(x,u,a,t,gargs...), λclass==:A gap(a,gargs...) 
+    gap      :: Tg    # λclass==:X gap(x,a,t,gargs...) ,λclass==:U  gap(x,u,a,t,gargs...), λclass==:A gap(a,gargs...) 
     gargs    :: Tgargs
     mode     :: Tmode # mode(t)->symbol, or Symbol for Aconstraints
 end
@@ -414,9 +414,9 @@ doflist(::Type{<:DofConstraint{λclass,Nλ,Nx,Nu,Na,λinod,λfield,xinod,xfield,
     ix         = SVector{Nx}(Nλ+1:Nλ+Nx)
     γ          = default{:γ}(SP,0.) # γ=SP.γ - default 0
     m          = o.mode(t)
-    ☼λ,x       = ∂0(X)[iλ], ∂0(X)[ix]    
+    ☼λ,x,u     = ∂0(X)[iλ], ∂0(X)[ix], ∂0(U)    
     P,_,x∂     = variate(x,context=(X,U,A,t))
-    ☼gap,g∂x   = value_∂{P,Nx}(o.gap(x∂,t,o.gargs...)) 
+    ☼gap,g∂x   = value_∂{P,Nx}(o.gap(x∂,u,t,o.gargs...)) 
     R = if     m==:equal;    SVector{Nλ+Nx}(-gap...          ,(       -λ∘₁g∂x)...) # - sign: λ interpreted as an external force on generalised dof g∂x
     elseif     m==:positive; SVector{Nλ+Nx}(-∂KKT(λ,gap,γ)...,(       -λ∘₁g∂x)...) 
     elseif     m==:off;      SVector{Nλ+Nx}(-λ...            , ntuple(i->0,Nx)...) 
@@ -473,7 +473,7 @@ e     = addelement!(model,Hold,[node];field=:tx)
 See also: [`DofConstraint`](@ref), [`DofLoad`](@ref), [`DofCost`](@ref) 
 """
 struct Hold <: AbstractElement end  
-@functor with() gap_for_hold_functor(v,t)=v[1]
+@functor with() gap_for_hold_functor(v,a,t)=v[1]
 Hold(nod::Vector{Node};field::Symbol,λfield::Symbol=Symbol(:λ,field)) = 
     DofConstraint{:X   ,1,1, 0, 0,  (1,),(λfield,), (1,),(field,), (),(), (),(),    typeof(gap_for_hold_functor),typeof(()),typeof(equal)}(gap_for_hold_functor,(),equal)
 
@@ -486,7 +486,8 @@ on the element-results of another "target" element. The target element must *not
 Instead, the `TargetElement`, and the named arguments to the target element are provided as input to the 
 `ElementCostAndConstraint` constructor.
 
-The Lagrangian multipliers introduced by physical and optimisation constraints are of class `:X` and `:U` respectively.   
+The Lagrangian multipliers introduced by physical and optimisation constraints are of class `:X` and `:U` respectively.
+Note that a physical constraint should not depend on `U`.   
 
 # Named arguments to the constructor
 
