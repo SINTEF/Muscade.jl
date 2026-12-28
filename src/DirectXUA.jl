@@ -119,14 +119,6 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
     @assert NDU_≥NDU
     mat                = mission==:matrices
 
-
-
-    P_,N_,(∂Λ_,∂X_,∂U_,∂A_) = variate{1}((Λ[1],X,U,A),scale=(scale.Λ,AllElements(scale.X),AllElements(scale.U),scale.A)) 
-    L_,FB_ = getlagrangian(eleobj,∂Λ_,∂X_,∂U_,∂A_,t,SP,dbg)
-    ∇L_   = ∂{P_,N_}(L_)
-
-
-
     if NDA == 1
         P,N,(∂X,∂U,∂A) = variate{1}((X,U,A),scale=(AllElements(scale.X),AllElements(scale.U),scale.A)) 
         R,FB           = getresidual(eleobj, ∂X,∂U,∂A,t,SP,dbg) 
@@ -152,15 +144,7 @@ function addin!{mission}(out::AssemblyDirect{NDΛ,NDX,NDU,NDA},asm,iele,scale,el
         ##     isassigned(Lβ, βder  ) && add_value!(                Lβ[ βder  ],asm[arrnum(β      )],iele,∇L,   iβ;Δt) ####  Toggling this off allows convergence
         mat && isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele, R,iλ,iβ;Δt)
         mat && isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele, R,iλ,iβ;Δt)
-    # if β==2 && βder==1 && haskeyandvalue(dbg,:iter,2) &&  haskeyandvalue(dbg,:step,5) &&  haskeyandvalue(dbg,:iele,40)
-    #     #@dbg NDX_ NDX NDU_ NDU typeof(out.L1) ∇L_ VALUE(R) VALUE(∇L) out.L1[1][1]  out.L1[2][1] out.L1[2][2] out.L1[2][3] out.L1[3][1] out.L1[4]  vcat(VALUE(R),∇L).-VALUE(∇L_)
-    #     @dbg maximum(abs.(Lβλ[βder,1]'-Lλβ[1,βder]))
-    # end
     end
-    # if haskeyandvalue(dbg,:iter,2) &&  haskeyandvalue(dbg,:step,5) &&  haskeyandvalue(dbg,:iele,40)
-    #     #@dbg NDX_ NDX NDU_ NDU typeof(out.L1) ∇L_ VALUE(R) VALUE(∇L) out.L1[1][1]  out.L1[2][1] out.L1[2][2] out.L1[2][3] out.L1[3][1] out.L1[4]  vcat(VALUE(R),∇L).-VALUE(∇L_)
-    # end
-
 end
 struct   DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA} end
 function DirectXUA_lagrangian_addition!{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA}(out,asm,L,iele,Δt,class=λxua) where{mission,Nx,Nu,Na,NDΛ,NDX,NDU,NDA}
