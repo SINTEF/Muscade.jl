@@ -130,3 +130,11 @@ function state_memory(s)
     end    
     println("   state.A          @ $(Int64(pointer(s.A)))")
 end
+"""
+    haskeyandvalue(nt,key,val) 
+
+Given a `NamedTuple` `nt` and a `Symbol` `key`, check that `nt[key]` exists and has value `val`
+
+"""
+haskeyandvalue(nt::NamedTuple,key::Symbol,val) = haskey(nt,key) ? nt[key] == val : false
+

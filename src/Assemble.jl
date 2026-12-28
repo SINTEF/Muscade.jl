@@ -588,6 +588,12 @@ add_∂!{P,S  }(                                     args...;kwargs...) where{P,
 add_∂!{P,S,T}(out::SparseMatrixCSC,                args...;kwargs...) where{P,S,T     } = add_∂!{P,S    ,T           }(out.nzval, args...;kwargs...)
 add_∂!{P,S,T}(out::Array,asm,iele,a::SVector{Na,R},args...;kwargs...) where{P,S,T,Na,R} = nothing # if P does not match
 
+ # ¤¤¤
+# mat && isassigned(Lβλ,βder,1) && add_∂!{1,:plus,:transpose}(Lβλ[βder,1],asm[arrnum(β,ind.Λ)],iele, R,iΛ,iβ;Δt)
+# mat && isassigned(Lλβ,1,βder) && add_∂!{1                 }(Lλβ[1,βder],asm[arrnum(ind.Λ,β)],iele, R,iΛ,iβ;Δt)
+ # ¤¤¤
+
+
 function add_∂!{P,S}(out::Vector,asm, iele, a::SVector{Na,∂ℝ{P,Nda,R}},ia,ida::𝕫 ; Δt=idmult) where{P,S,Nda,R,Na} # Lλr::Vector in Newmark-β context
     for (i,iaᵢ) ∈ enumerate(ia)
         iout = asm[i,iele]
