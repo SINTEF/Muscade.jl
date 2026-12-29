@@ -7,4 +7,4 @@ Muscade = "93488820-1883-11ed-0c34-05177b029e4d"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
 [sources]
-Muscade = {path = "c:\\Users\\philippem\\.julia\\dev\\Muscade\\test\\.."}
+Muscade = {path = "c:\\Users\\philippem\\C home\\GIT\\Muscade.jl\\test\\.."}
