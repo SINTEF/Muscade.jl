@@ -2,7 +2,7 @@ module TestMultithreading
 
 using Test
 using Muscade
-using Muscade: run_all_jobs!, SingleDependencyScheduler
+using Muscade: RunAllJobs!, SingleDependencyScheduler
 
 struct Job
     ijob :: 𝕫
@@ -45,7 +45,7 @@ dbg = (;location=:testing)
     jobs     = [Job(i,false,0.001+0.0001i,done,verbose) for i=1:7] 
     accum    = Accumulator(Ref(0.))
     sched    = SingleDependencyScheduler([4,3,0,0,1,2,5])  
-    run_all_jobs!{:sequential}(accum,execute!,reduce!,jobs,sched,verbose,dbg) 
+    RunAllJobs!{:sequential}(accum,execute!,reduce!,jobs,sched,verbose,dbg) 
     @test all(done)
     @test accum.sum[] == 7
 end
@@ -57,7 +57,7 @@ end
     jobs     = [Job(i,i==7,0.001+0.0001i,done,verbose) for i=1:7] 
     accum    = Accumulator(Ref(0.))
     sched    = SingleDependencyScheduler([4,3,0,0,1,2,5]) 
-    @test_throws Muscade.MuscadeException run_all_jobs!{:sequential}(accum,execute!,reduce!,jobs,sched,verbose,dbg)
+    @test_throws Muscade.MuscadeException RunAllJobs!{:sequential}(accum,execute!,reduce!,jobs,sched,verbose,dbg)
     @test done == [1,1,1,1,1,1,0]
     @test accum.sum[] == 6
 end
@@ -69,7 +69,7 @@ end
     sched    = SingleDependencyScheduler([4,3,0,0,1,2,5]) 
     jobs     = [Job(i,false,0.001+0.0001i,done,verbose) for i=1:7] 
     accum    = Accumulator(Ref(0.))
-    run_all_jobs!{:parallel}(accum,execute!,reduce!,jobs,sched,verbose,dbg;nworker=3)
+    RunAllJobs!{:parallel}(accum,execute!,reduce!,jobs,sched,verbose,dbg;nworker=3)
     @test all(done)
     @test accum.sum[] == 7
 end
@@ -81,7 +81,7 @@ end
     sched    = SingleDependencyScheduler([4,3,0,0,1,2,5]) 
     jobs     = [Job(i,i==4,0.001+0.0001i,done,verbose) for i=1:7] 
     accum    = Accumulator(Ref(0.))
-    @test_throws Muscade.ErrorInMultithread   run_all_jobs!{:parallel}(accum,execute!,reduce!,jobs,sched,verbose,dbg;nworker=3)
+    @test_throws Muscade.ErrorInMultithread   RunAllJobs!{:parallel}(accum,execute!,reduce!,jobs,sched,verbose,dbg;nworker=3)
     @test all(done .≤ [0,1,1,1,0,1,0]) # what exactly will be done is a race
     @test accum.sum[] ≤ 4
 end

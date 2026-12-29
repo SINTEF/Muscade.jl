@@ -58,7 +58,6 @@ specify input for [`SweepXA`](@ref).
 See also: [`SweepXA`](@ref)  
 
 """
-
 struct Sweep{OX,N,C}
     time      :: 𝕣1
     dependson :: 𝕫 # >0: sweep number <0: initialstate number
@@ -335,7 +334,7 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
         Qaa              .= o1.outA.L2[ind.A,ind.A][1,1] 
 
         mode = multithread==true ? :parallel : :sequential
-        run_all_jobs!{mode}((;Qa,Qaa),sweep!,addQa!,sweepdata,scheduler,false,(;dbg...,solver=:SweepXA,phase=:fixedAcost,iAiter);states,iAiter,verbose) 
+        RunAllJobs!{mode}((;Qa,Qaa),sweep!,addQa!,sweepdata,scheduler,false,(;dbg...,solver=:SweepXA,phase=:fixedAcost,iAiter);states,iAiter,verbose) 
 
         try ΔA   = Qaa\Qa
         catch;     muscadeerror(@sprintf("matrix factorization failed at A-update, iAiter=%i",iAiter)) end
@@ -347,7 +346,7 @@ function solve(::Type{SweepXA},pstate,verbose,dbg;
         nΔa,nLa          = norm(ΔA,∞),norm(Qa,∞)
         verbose && @printf "    A-iteration %3d:                                      |ΔA|=%7.1e |Qa|=%7.1e\n" iAiter nΔa nLa
         if nΔa≤maxΔa && nLa≤maxLa 
-            verbose && @printf "    SweepXA converged in %3d A-iterations. |ΔA|=%7.1e / %g |La|=%7.1e / %g\n" iAiter nΔA maxΔa nLa maxLa
+            verbose && @printf "    SweepXA converged in %3d A-iterations. |ΔA|=%7.1e / %g |La|=%7.1e / %g\n" iAiter nΔa maxΔa nLa maxLa
             break#out of the iAiter loop
         end
         iAiter==maxAiter && muscadeerror(@sprintf("no convergence of SweepXA after %3d A-iterations |ΔA|=%g / %g, |La|=%g / %g",iAiter,nΔa,maxΔa,nLa,maxLa))

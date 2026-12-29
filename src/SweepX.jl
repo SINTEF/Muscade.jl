@@ -197,7 +197,7 @@ An analysis is carried out by a call with the following syntax:
 
 ```
 initialstate    = initialize!(model)
-setdof!(initialstate,1.;class=:U,field=:λcsr)
+@setdof!(initialstate,1.;class=:U,field=:λcsr)
 states           = solve(SweepX{2};initialstate=initialstate,time=0:10)
 ```
 # Named arguments to `solve`:

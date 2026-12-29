@@ -166,7 +166,7 @@ Copy a state so that `s1` and `s2` do not share memory.
 
 create a copied `State` with time `t`. 
 
-See also: [`initialize!`](@ref), [`setdof!`](@ref)
+See also: [`initialize!`](@ref), [`@setdof!`](@ref)
 """
 Base.copy(s::State;time=s.time,SP=s.SP) = State(time,deepcopy(s.Λ),deepcopy(s.X),deepcopy(s.U),deepcopy(s.A),SP,s.model,s.dis) 
 

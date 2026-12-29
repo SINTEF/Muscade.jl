@@ -4,13 +4,13 @@ abstract type Scheduler end
 """
     scheduler = SingleDependencyScheduler(dependencies)
 
-`scheduler` is intended as an input to [`run_all_jobs!`](@ref), and constrains how a collection
+`scheduler` is intended as an input to [`Muscade.RunAllJobs!`](@ref), and constrains how a collection
 of jobs can be sequenced over multiple parallel threads.
 
 `dependencies[i]::Int64` contains the index of the job that job `i` depends on.
 Set `dependencies[i]` to `0` if job `i` does not require any other job to be completed.
 
-See also: [run_all_jobs!`](@ref), [`SequentialScheduler`](@ref)
+See also: [`Muscade.RunAllJobs!`](@ref)
 
 """
 struct SingleDependencyScheduler <: Scheduler
@@ -44,7 +44,7 @@ dependson(o::SingleDependencyScheduler,ijob) = o.dependson[ijob]
 
 
 
-## run_all_jobs!
+## RunAllJobs!
 
 
 function worker!(execute!,iworker,jobs,todo_ch,done_ch,error_ch,verbose,dbg;kwargs...) 
@@ -67,23 +67,22 @@ function worker!(execute!,iworker,jobs,todo_ch,done_ch,error_ch,verbose,dbg;kwar
 end
 
 """
-    run_all_jobs!{:parallel}(execute!,jobs,scheduler;nworker=nthreads(),verbose=true) 
+    RunAllJobs!{:parallel}(execute!,jobs,scheduler;nworker=nthreads(),verbose=true) 
+    RunAllJobs!{:sequential}(execute!,jobs,scheduler;nworker=nthreads(),verbose=true) 
 
-Calls `execute!(jobs[i],error_ch,dbg;kwargs...)` for all `i`, where `execute!` and `jobs` are user-defined, 
-accounting for dependencies between jobs defined by `scheduler`.
+run a collection of `jobs` in parallel (or sequentialy), respecting the dependencies between jobs described
+by `scheduler`.
+
+    Calls `execute!(jobs[i],error_ch,dbg;kwargs...)` for all `i`, where `execute!` and `jobs` are user-defined, 
+accounting for dependencies between jobs defined by `scheduler`. `execute` must execute `isready(error_ch) && return` 
+regularly, so that all threads can be stopped if one job fails.
 
 `scheduler` must implement `next(scheduler)` which returns the index of a job ready for execution
-and `done!(scheduler,i)`, to tell the scheduler that job `i` is completed.
-
-See also: [`SequentialScheduler`](@ref), [`SingleDependencyScheduler`](@ref). `SequentialScheduler` does
-not use multithreading and is intended for debugging.
-
-`execute` must execute `isready(error_ch) && return` regularly, so that all threads can be stopped if
-one job fails.
+and `done!(scheduler,i)`, to tell the scheduler that job `i` is completed. See also: [`SingleDependencyScheduler`](@ref). 
 
 """
-struct run_all_jobs!{T} end
-function run_all_jobs!{:parallel}(accum,execute!,reduce!,jobs,scheduler::Scheduler,verbose,dbg;nworker::Int=Threads.nthreads()-1,kwargs...) 
+struct RunAllJobs!{T} end
+function RunAllJobs!{:parallel}(accum,execute!,reduce!,jobs,scheduler::Scheduler,verbose,dbg;nworker::Int=Threads.nthreads()-1,kwargs...) 
     local done
     todo_ch      = Channel{𝕫  }(length(jobs))
     done_ch      = Channel{𝕫  }(length(jobs))
@@ -127,7 +126,7 @@ function run_all_jobs!{:parallel}(accum,execute!,reduce!,jobs,scheduler::Schedul
     return 
 end
 
-function run_all_jobs!{:sequential}(accum,execute!,reduce!,jobs,scheduler::Scheduler,verbose,dbg;nworker::Int=0,kwargs...) 
+function RunAllJobs!{:sequential}(accum,execute!,reduce!,jobs,scheduler::Scheduler,verbose,dbg;nworker::Int=0,kwargs...) 
     error_ch     = Channel{Exception}(1)
     reset!(scheduler)
     while true # still work doable

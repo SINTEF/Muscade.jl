@@ -161,7 +161,7 @@ end
 dof1 = getdof(state;field=:tx1,nodID=[n1,n2])
 dof2 = getdof(state;field=:tx1,nodID=[n2,n1])
 
-@testset "setdof! and getdof" begin
+@testset "@setdof! and getdof" begin
     @test  state.X[1]  ≈ [1., 0., 0.]
     @test  state.A     ≈ [0., 0., 0., 0.]
     @test  isequal(dof1,[1.,NaN])

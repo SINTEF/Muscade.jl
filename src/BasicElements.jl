@@ -368,7 +368,7 @@ e1              = addelement!(model,DofConstraint,[n1],λclass=:X,
 e2              = addelement!(model,Muscade.QuickFix  ,[n1],inod=(1,),field=(:t1,),
                               res=res
 initialstate    = initialize!(model)
-setdof!(initialstate,1.;field=:λ1)
+@setdof!(initialstate,1.;field=:λ1)
 state           = solve(SweepX{0};initialstate,time=[0.],verbose=false) 
 X               = state[1].X[2]
 
@@ -394,7 +394,8 @@ function DofConstraint(nod::Vector{Node};λclass::Symbol,
                                          gap::Tgap ,gargs::Tgargs=(),mode::Tmode) where{Nλ,Nx,Nu,Na,Tgap<:Functor,Tgargs,Tmode<:Functor} 
     (λclass==:X && (Nu>0||Na>0)) && muscadeerror("Constraints with λclass=:X must have zero U-dofs and zero A-dofs") 
     (λclass==:A && (Nx>0||Nu>0)) && muscadeerror("Constraints with λclass=:A must have zero X-dofs and zero U-dofs") 
-    gaptyp = if     λclass==:X typeof(gap(SVector{Nx}(0. for i=1:Nx),0.,gargs...)) 
+    gaptyp = if     λclass==:X typeof(gap(SVector{Nx}(0. for i=1:Nx),
+                                          SVector{Nu}(0. for i=1:Nu),0.,gargs...)) 
              elseif λclass==:U typeof(gap(SVector{Nx}(0. for i=1:Nx),
                                           SVector{Nu}(0. for i=1:Nu),
                                           SVector{Na}(0. for i=1:Na),0.,gargs...)) 
