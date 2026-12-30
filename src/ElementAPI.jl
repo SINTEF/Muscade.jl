@@ -105,11 +105,12 @@ doflist(     ::Type{E}) where{E<:AbstractElement}  = muscadeerror(@sprintf("meth
 """
     Muscade.no_second_order(::Type{E<:AbstractElement})
 
-Elements that define `residual` are normaly mostly differentiated only to the first order, to avoid
-excessive compilation and/or execution time.
-To allow differentiation to the second order (for elements with few dofs), implement a method after the below pattern:   
+Elements with many dofs, that define `residual`, should be protected from automatic differentiation to a order higher than 1.
+To enforce this implement a method after the following pattern:   
 
     Muscade.no_second_order(::Type{<:MyElementType}) = Val(true)
+
+The default (if this is not implemented) is to allow automatic differentiation to a higher order.    
 """
 no_second_order(     ::Type{<:AbstractElement}) = Val(false)
 

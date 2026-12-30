@@ -8,8 +8,8 @@ dynMotionZ = vcat(0,df[:,"Displacement in z - direction"].-df[1,"Displacement in
 dynMotionT = vcat(-10.,df[:,"x"],df[end,"x"]+100)
 xMotion = linear_interpolation(dynMotionT,-dynMotionX)
 zMotion = linear_interpolation(dynMotionT,dynMotionZ);
-@functor with(xMotion) horizMove(x,t)= SVector( x[1]-(1.0 - clutch(t,-10.,0,0.,1.,3)*181.0 + xMotion(t)) )
-@functor with(zMotion) vertMove(x,t) = SVector( x[1]-(      clutch(t,-10.,0,0.,1.,3)*303.1 + zMotion(t)) )
+@functor with(xMotion) horizMove(x,a,t)= SVector( x[1]-(1.0 - clutch(t,-10.,0,0.,1.,3)*181.0 + xMotion(t)) )
+@functor with(zMotion) vertMove(x,a,t) = SVector( x[1]-(      clutch(t,-10.,0,0.,1.,3)*303.1 + zMotion(t)) )
 
 # Some physical constants 
 const g=9.81

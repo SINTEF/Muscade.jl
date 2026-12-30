@@ -106,7 +106,7 @@ An element with a single node, for adding a once-off cost to a single A-dof.
 - `cost`, the value of the cost.
 
 # Example
-```
+```∂n
 using Muscade
 model = Model(:TestModel)
 node  = addnode!(model,𝕣[0,0])
@@ -323,7 +323,7 @@ The sign convention is that each gap `g≥0` and each Lagrange multiplier `λ≥
 
 This element can generate three classes of constraints, depending on the input argument `λclass`.
 - `λclass=:X` Physical constraint.  In mechanics, the Lagrange multiplier dof is a 
-   generalized force, dual of the gap. The gap `Functor` must be of the form `gap(x,t,gargs...)`.
+   generalized force, dual of the gap. The gap `Functor` must be of the form `gap(x,a,t,gargs...)`.
 - `λclass=:U` Time varying optimisation constraint. For example: find `A`-parameters so that
    at all times, the response does not exceed a given criteria. The gap `Functor` must be of the form   
    `gap(x,u,a,t,gargs...)`.
@@ -346,19 +346,19 @@ return a `SVector{Nλ,𝕫}`.
 - `λclass::Symbol`               The class (`:X`,`:U` or `:A`) of the Lagrange multiplier. 
                                  See the explanation above for classes of constraints
 - `λfield::Symbol`               The field of the Lagrange multiplier.
-- `gap::Functor`                 The gap function.
+- `gap::Functor`                 The gap function, see the above explanation.
 - `gargs::NTuple=()` or `NamedTuple`  Additional inputs to the gap function.
 - `mode::Functor`                where `mode(t::ℝ) -> Symbol`, with value `:equal`, 
                                  `:positive` or `:off` at any time. An `:off` constraint 
                                  will set the Lagrange multiplier to zero. Applies to all `Nλ`
                                  constraints.
 
-# Example    TODO
+# Example    
 ```jldoctest; output = false
 using Muscade,StaticArrays
 model           = Model(:TestModel)
 n1              = addnode!(model,𝕣[0])
-@functor with() gap(x,    t)=SVector(x+.1)
+@functor with() gap(x,a   t)=SVector(x+.1)
 @functor with() res(x,u,a,t)=0.4x.+.08+.5x.^2)
 e1              = addelement!(model,DofConstraint,[n1],λclass=:X, 
                               λinod=(1,),λfield=(:λ1,), 
@@ -368,7 +368,7 @@ e1              = addelement!(model,DofConstraint,[n1],λclass=:X,
 e2              = addelement!(model,Muscade.QuickFix  ,[n1],inod=(1,),field=(:t1,),
                               res=res
 initialstate    = initialize!(model)
-setdof!(initialstate,1.;field=:λ1)
+@setdof!(initialstate,1.;field=:λ1)
 state           = solve(SweepX{0};initialstate,time=[0.],verbose=false) 
 X               = state[1].X[2]
 
@@ -382,7 +382,7 @@ X               = state[1].X[2]
 See also: [`Hold`](@ref), [`ElementCostAndConstraint`](@ref), [`off`](@ref), [`equal`](@ref), [`positive`](@ref)
 """
 struct DofConstraint{λclass,Nλ,Nx,Nu,Na,λinod,λfield,xinod,xfield,uinod,ufield,ainod,afield,Tg<:Functor,Tgargs,Tmode<:Functor} <: AbstractElement
-    gap      :: Tg    # λclass==:X gap(x,t,gargs...) ,λclass==:U  gap(x,u,a,t,gargs...), λclass==:A gap(a,gargs...) 
+    gap      :: Tg    # λclass==:X gap(x,a,t,gargs...) ,λclass==:U  gap(x,u,a,t,gargs...), λclass==:A gap(a,gargs...) 
     gargs    :: Tgargs
     mode     :: Tmode # mode(t)->symbol, or Symbol for Aconstraints
 end
@@ -394,7 +394,8 @@ function DofConstraint(nod::Vector{Node};λclass::Symbol,
                                          gap::Tgap ,gargs::Tgargs=(),mode::Tmode) where{Nλ,Nx,Nu,Na,Tgap<:Functor,Tgargs,Tmode<:Functor} 
     (λclass==:X && (Nu>0||Na>0)) && muscadeerror("Constraints with λclass=:X must have zero U-dofs and zero A-dofs") 
     (λclass==:A && (Nx>0||Nu>0)) && muscadeerror("Constraints with λclass=:A must have zero X-dofs and zero U-dofs") 
-    gaptyp = if     λclass==:X typeof(gap(SVector{Nx}(0. for i=1:Nx),0.,gargs...)) 
+    gaptyp = if     λclass==:X typeof(gap(SVector{Nx}(0. for i=1:Nx),
+                                          SVector{Nu}(0. for i=1:Nu),0.,gargs...)) 
              elseif λclass==:U typeof(gap(SVector{Nx}(0. for i=1:Nx),
                                           SVector{Nu}(0. for i=1:Nu),
                                           SVector{Na}(0. for i=1:Na),0.,gargs...)) 
@@ -414,9 +415,9 @@ doflist(::Type{<:DofConstraint{λclass,Nλ,Nx,Nu,Na,λinod,λfield,xinod,xfield,
     ix         = SVector{Nx}(Nλ+1:Nλ+Nx)
     γ          = default{:γ}(SP,0.) # γ=SP.γ - default 0
     m          = o.mode(t)
-    ☼λ,x       = ∂0(X)[iλ], ∂0(X)[ix]    
+    ☼λ,x,u     = ∂0(X)[iλ], ∂0(X)[ix], ∂0(U)    
     P,_,x∂     = variate(x,context=(X,U,A,t))
-    ☼gap,g∂x   = value_∂{P,Nx}(o.gap(x∂,t,o.gargs...)) 
+    ☼gap,g∂x   = value_∂{P,Nx}(o.gap(x∂,u,t,o.gargs...)) 
     R = if     m==:equal;    SVector{Nλ+Nx}(-gap...          ,(       -λ∘₁g∂x)...) # - sign: λ interpreted as an external force on generalised dof g∂x
     elseif     m==:positive; SVector{Nλ+Nx}(-∂KKT(λ,gap,γ)...,(       -λ∘₁g∂x)...) 
     elseif     m==:off;      SVector{Nλ+Nx}(-λ...            , ntuple(i->0,Nx)...) 
@@ -473,7 +474,7 @@ e     = addelement!(model,Hold,[node];field=:tx)
 See also: [`DofConstraint`](@ref), [`DofLoad`](@ref), [`DofCost`](@ref) 
 """
 struct Hold <: AbstractElement end  
-@functor with() gap_for_hold_functor(v,t)=v[1]
+@functor with() gap_for_hold_functor(v,a,t)=v[1]
 Hold(nod::Vector{Node};field::Symbol,λfield::Symbol=Symbol(:λ,field)) = 
     DofConstraint{:X   ,1,1, 0, 0,  (1,),(λfield,), (1,),(field,), (),(), (),(),    typeof(gap_for_hold_functor),typeof(()),typeof(equal)}(gap_for_hold_functor,(),equal)
 
@@ -481,17 +482,13 @@ Hold(nod::Vector{Node};field::Symbol,λfield::Symbol=Symbol(:λ,field)) =
 """
     ElementCostAndConstraint{TargetElement,λinod,λfield,Nu,Treq,Tg,Tgargs,Tmode} <: AbstractElement
 
-An element to apply a single costs and multiple physical and optimisation equality and inequality constraints 
+An element that applies a single cost and multiple physical and optimisation equality and inequality constraints 
 on the element-results of another "target" element. The target element must *not* be added separately to the model.  
 Instead, the `TargetElement`, and the named arguments to the target element are provided as input to the 
 `ElementCostAndConstraint` constructor.
 
-The Lagrangian multipliers introduced by physical and optimisation constraints are of class `:X` and `:U` respectively.   
-
-!!! warning
-
-    For solvers [`SweepX`](@ref) and [`SweepXA`](@ref), this element does not handle target elements with
-    large number of dofs.  This will be taken care of in future versions.
+The Lagrangian multipliers introduced by physical and optimisation constraints are of class `:X` and `:U` respectively.
+Note that a physical constraint should not depend on `U`.   
 
 # Named arguments to the constructor
 
@@ -584,7 +581,8 @@ end
 
 no_second_order(::Type{<:ElementCostAndConstraint{NSO}}) where{NSO} = NSO 
 
-@espy function lagrangian(o::ElementCostAndConstraint{Val(false),TargetElement,λxinod,λuinod}, Λ,X,U,A,t,SP,dbg) where{TargetElement,λxinod,λuinod}
+
+@espy function lagrangian_(o::ElementCostAndConstraint{NSO,TargetElement,λxinod,λuinod},Λ,X,U,A,t,SP,dbg) where{NSO,TargetElement,λxinod,λuinod}
     iλX,ieX,iλU,ieU,_,_ = dofpartition(typeof(o))
     Nλx,Nλu           = length(iλX),length(iλU)
     req               = mergerequest(o.req)
@@ -593,7 +591,7 @@ no_second_order(::Type{<:ElementCostAndConstraint{NSO}}) where{NSO} = NSO
     eX                = getsomedofs(X,ieX) 
     eU                = getsomedofs(U,ieU) 
     if Nλx > 0
-        Pv,Nv,eXv     = variate(eX,context=(Λ,U,A,t)) # TODO MAYBE: make it directional derivative in direction eΛ ??? Careful, eΛ is adiffed itself !!!
+        Pv,Nv,eXv     = variate(eX,context=(Λ,U,A,t)) 
         Lv,FB,eleresv = getlagrangian(o.eleobj,eΛ,eXv,eU,A,t,SP,(dbg...,via=ElementCostAndConstraint),req.eleres)
         L             = value{Pv}(Lv)
         eleres        = value{Pv}(eleresv)
@@ -635,6 +633,19 @@ no_second_order(::Type{<:ElementCostAndConstraint{NSO}}) where{NSO} = NSO
     local ☼eleres,☼cost,☼mode,☼gap
     return L,noFB
 end
+T𝕣{ND,N}  = NTuple{ND,SVector{N,𝕣}}
+V𝕣{N}     = SVector{N,𝕣}
+ECAC      = ElementCostAndConstraint
+# small elements, all solvers
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ        ,X            ,U            ,A        ,t,SP,dbg    ) where{Targ,λxinod,λuinod                } = lagrangian_(o,Λ,X,U,A,t,SP,dbg    )
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ        ,X            ,U            ,A        ,t,SP,dbg,req) where{Targ,λxinod,λuinod                } = lagrangian_(o,Λ,X,U,A,t,SP,dbg,req)
+# small elements, getresult
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg    ) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg    )
+lagrangian(o::ECAC{Val(false),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg,req) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg,req)
+# large elements, getresult
+lagrangian(o::ECAC{Val(true ),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg    ) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg    )
+lagrangian(o::ECAC{Val(true ),Targ,λxinod,λuinod},Λ::V𝕣{Nx},X::T𝕣{NDX,Nx},U::T𝕣{NDU,Nu},A::V𝕣{Na},t,SP,dbg,req) where{Targ,λxinod,λuinod,NDX,NDU,Nx,Nu,Na} = lagrangian_(o,Λ,X,U,A,t,SP,dbg,req)
+
 
 allocate_drawing(       axis,o::AbstractVector{Teleobj};kwargs...) where{Teleobj<:ElementCostAndConstraint} = allocate_drawing(axis,[eᵢ.eleobj for eᵢ∈o];kwargs...)
 function update_drawing(axis,o::AbstractVector{Teleobj},oldmut,opt, Λ,X,U,A,t,SP,dbg) where{Teleobj<:ElementCostAndConstraint{NSO,TargetElement,λxinod,λuinod}} where{NSO,TargetElement,λxinod,λuinod} 

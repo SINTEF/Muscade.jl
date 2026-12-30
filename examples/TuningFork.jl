@@ -107,7 +107,8 @@ XAinitialState    = initialize!(XAmodel;time=0.);
 XAdynamicStates   = solve(SweepX{2};initialstate=XAinitialState, time=timeVec,verbose=false); 
 
 # XA model (after having estimated the mass)
-optimXAstate  = solve(SweepXA{2}; initialstate=XAinitialState, time=timeVec, 
+sweeps = [Sweep{2}(time=timeVec,dependson=-1)]
+optimXAstate  = solve(SweepXA; initialstates=[XAinitialState], sweeps, 
                 maxAiter=20,maxΔa=1e-10,verbose=false);
 
 # DirectXUA (slack convergence criteria and number of iterations)
@@ -116,7 +117,7 @@ optimXUAstate   = solve(DirectXUA{2,0,1};primerstate=[XUAinitialState], time=[ti
                 maxiter=15, maxΔx=5e-2,maxΔλ=Inf,maxΔu=5e-2,maxΔa=1e-4,verbose=false);
 
 #  Gather results for comparison
-analysisResults = (dynamicStates, XAdynamicStates,optimXAstate,optimXUAstate[end]); 
+analysisResults = (dynamicStates, XAdynamicStates,optimXAstate[1],optimXUAstate[end]); 
 t1 = Matrix{Float64}(undef,length(analysisResults),length(timeVec))
 t2 = Matrix{Float64}(undef,length(analysisResults),length(timeVec))
 t3 = Matrix{Float64}(undef,length(analysisResults),length(timeVec))
@@ -134,7 +135,7 @@ println("Mass to remove in grams:")
 print("- Estimated from DirectXUA analysis (unknown loading) : ")
 println(-getdof(optimXUAstate[end];class=:A,field=:mass,nodID=[Anod])[1]*1e3)
 print("- Estimated by SweepXA analysis (known loading) : ")
-println(-getdof(optimXAstate[end];class=:A,field=:mass,nodID=[Anod])[1]*1e3)
+println(-getdof(optimXAstate[1][end];class=:A,field=:mass,nodID=[Anod])[1]*1e3)
 print("- Expected : ")
 println(spuriousMass*1e3)
 

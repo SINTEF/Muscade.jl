@@ -44,7 +44,7 @@ The definition of a model is done in three phases:
 1. Creating a blank model, with [`Model`](@ref).
 2. Adding nodes and elements, with [`addnode!`](@ref) and [`addelement!`](@ref). One can however add an element to the model *after* all the nodes of the element have been added to the model.
 3. Initialising the model with [`initialize!`](@ref).  Once this is done, one can no longer add nodes or elements to the model. [`initialize!`](@ref) hashes some tables and generates an initial "as meshed" state of the system. Typicaly (but this depends on the app), all dofs are set to zero. The resulting variable, here called `initialstate` contains a pointer to the model: passing a state to a solver makes the model available to the solver. 
-[`setdof!`](@ref) can be used to set the value of specific dofs for more specific initial conditions.
+[`@setdof!`](@ref) can be used to set the value of specific dofs for more specific initial conditions.
 
 `Muscade` does not provide a mesher. There are some general purposes meshers with Julia API, which outputs could be used to generate calls to [`addnode!`](@ref) and [`addelement!`](@ref).
 

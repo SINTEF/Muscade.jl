@@ -157,11 +157,11 @@ Muscade.assemble!{:iter}(out,asm,dis,model,state,Muscade.idmult,(someunittest=tr
     @test  out.Lλx ≈ sparse([1, 2, 3, 1, 2, 3, 1, 2, 3], [1, 1, 1, 2, 2, 2, 3, 3, 3], [10323.069597975566, 0.0, 0.0, 0.0, 1049.1635310247202, 5245.817655123601, 0.0, 5245.8176551236, 786872.6482685402], 3, 3)
 end
 
-setdof!(state,[1.,2.];field=:tx1,nodID=[n1,n2])
+@setdof!(state,[1.,2.];field=:tx1,nodID=[n1,n2])
 dof1 = getdof(state;field=:tx1,nodID=[n1,n2])
 dof2 = getdof(state;field=:tx1,nodID=[n2,n1])
 
-@testset "setdof! and getdof" begin
+@testset "@setdof! and getdof" begin
     @test  state.X[1]  ≈ [1., 0., 0.]
     @test  state.A     ≈ [0., 0., 0., 0.]
     @test  isequal(dof1,[1.,NaN])

@@ -95,8 +95,9 @@ XUAinitialState    = initialize!(XUAmodel;time=0.);
 
 # Test SweepXA
 benchmarkID = "SweepXATuningFork"
-optimXAstate        =           solve(SweepXA{2}; initialstate=XAinitialState, time=timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
-benchmark_seconds   = @belapsed solve(SweepXA{2}; initialstate=$XAinitialState, time=$timeVec, maxAiter=20,maxΔa=1e-10,verbose=false);
+sweeps = [Sweep{2}(time=timeVec, dependson=-1, active=Muscade.evertrue)]
+optimXAstate        =           solve(SweepXA; sweeps        , initialstates=[ XAinitialState], maxAiter=20,maxΔa=1e-10,verbose=false);
+benchmark_seconds   = @belapsed solve(SweepXA; sweeps=$sweeps, initialstates=[$XAinitialState], maxAiter=20,maxΔa=1e-10,verbose=false);
 newEntryInBenchmarkHistory(benchmarkID,benchmark_seconds)
 if produceFlameGraphs
     Profile.clear()

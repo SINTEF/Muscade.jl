@@ -110,4 +110,18 @@ out = Muscade.diffed_lagrangian{1}(costedbeam;Λ,X,U,A,t=0.) # hard to compile !
     @test  out.∇L[2][1] ≈ [  277777.7777783019,       0.0,       1.1102230246251565e-16,  201441.02435832855,       2.7777777927777793e7,      -1.2430497627256343e6, -277777.7777783019,       0.0,      -1.1102230246251565e-16,  -76336.75341947998,      -2.7777777927777793e7,       1.2569502372743965e6]
 end
 
+ecac = addelement!(model,ElementCostAndConstraint,[node1,node2];req = @request(ε),
+                            cost=straincost,
+                            TargetElement=EulerBeam3DwithStrainGauge,
+                            elementkwargs = (P,D,
+                                              elementkwargs=(mat=mat,orient2=SVector(0.,1.,0.))))
+state = initialize!(model,time=0.)
+# @setdof
+eleres = getresult(state,@request((eleres(ε),cost,mode,gap)),[ecac])
+@testset "getresult costedbeam" begin
+    @test eleres[1].eleres.ε ≈ [0,0,0,0,0]
+    @test eleres[1].cost     ≈ 5000
+    @test eleres[1].gap     == nothing
+    @test eleres[1].mode    == nothing
+end
 end

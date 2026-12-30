@@ -76,5 +76,49 @@ state           = increment(initialstate,eiginc,imod,A)
 end
 
 
+using Muscade.Toolbox
+
+L = 1.;  # Beam length [m]
+EI₂ = 1.;  # Bending stiffness [Nm²]
+EI₃ = 1.;  # Bending stiffness [Nm²]
+EA = 1e6;  # Axial stiffness [N]
+GJ = 1e6;  # Torsional stiffness [Nm²]
+μ = 1.;
+ι₁= 1.;
+
+# Create model
+nel         = 20
+Nnod        = nel+1   
+nodeCoord   = hcat((0:L/nel:L),zeros(Float64,Nnod,2))
+mat         = BeamCrossSection(EA=EA,EI₂=EI₂,EI₃=EI₃,GJ=GJ,μ=μ,ι₁=ι₁)
+model       = Model(:TestModel)
+nodid       = addnode!(model,nodeCoord)
+mesh        = hcat(nodid[1:Nnod-1],nodid[2:Nnod])
+eleid       = addelement!(model,EulerBeam3D,mesh;mat=mat,orient2=SVector(0.,1.,0.)); 
+
+# Set boundary conditions and constraints 
+[addelement!(model,Hold,[nodid[1]]  ;field) for field∈[:t1,:t2,:t3,:r1]]                                # Simply supported end 1
+[addelement!(model,Hold,[nodid[end]];field) for field∈[:t1,:t2,:t3,:r1]]                                # Simply supported end 2
+[addelement!(model,Hold,[nodid[nodeidx]];field=:t3) for nodeidx∈2:Nnod-1]                               # Enforce beam motions in one dimension to obtain planar modeshapes
+
+# Static analysis
+initialstate    = initialize!(model);
+# Solve eigenvalue problem
+nmod            = 15
+res             = solve(EigX{ℝ};linearisationstate=initialstate,nmod,verbose=false);
+
+imod    = 1
+eigres  = increment(initialstate,res,[imod],[1]);
+t2_eig1 = getdof(eigres;field=:t2,nodID=nodid[1:Nnod])
+
+imod    = 2
+eigres  = increment(initialstate,res,[imod],[1]);
+t2_eig2  = getdof(eigres;field=:t2,nodID=nodid[1:Nnod])
+
+@testset "EigX beam" begin
+    @test t2_eig1    ≈ [1.1162619681226734e-17, -0.005045251541297813, -0.009966272245418946, -0.014641890250696487, -0.018956976324354002, -0.022805278726308362, -0.026092039479639926, -0.028736327626468116, -0.030673032016729, -0.03185446456078098, -0.03225153446843957, -0.031854464560779054, -0.030673032016725436, -0.028736327626463214, -0.026092039479634094, -0.022805278726302156, -0.01895697632434832, -0.014641890250691842, -0.009966272245415622, -0.00504525154129612, 3.078490122423335e-17]
+    @test t2_eig2    ≈  [-7.225972705939226e-17, 0.001245784116585154, 0.002369622203950694, 0.0032615051598648267, 0.003834129266488741, 0.004031442086559339, 0.0038341292664888474, 0.003261505159865027, 0.0023696222039509924, 0.0012457841165855737, 4.645733816075587e-16, -0.0012457841165846562, -0.0023696222039500865, -0.003261505159864146, -0.003834129266488003, -0.004031442086558579, -0.0038341292664881583, -0.003261505159864441, -0.0023696222039505006, -0.0012457841165851697, -1.3197911121070974e-16]
+end
+
 
 end

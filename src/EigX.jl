@@ -37,6 +37,7 @@ function solve(::Type{EigX{ℝ}},pstate,verbose,dbg;
     wanted           = Wanted{1,OX+1,OU+1,IA}(:all,(wantK,wantM))
     out,asm,dofgr    = prepare(AssemblyDirect,model,dis,wanted)  
     nXdof            = getndof.(dofgr)[ind.X]
+
     state₀           = State{1,OX+1,OU+1}(copy(linearisationstate)) 
     assemble!{:matrices}(out,asm,dis,model,state₀,idmult,(dbg...,solver=:EigXℝ))
     K                = out.L2[ind.Λ,ind.X][1,1]

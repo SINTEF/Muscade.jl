@@ -64,9 +64,9 @@ model     = Model(:MooredFloater)
 n1        = addnode!(model,𝕣[0,0,0])  
 e1        = addelement!(model,FloaterOnCalmWater,[n1]; K,C,M)
 initialstate    = initialize!(model;time=0.)
-initialstate    = setdof!(initialstate,[2.0];   field=:surge,   nodID=[n1], order=0)                                          
-initialstate    = setdof!(initialstate,[1.0];    field=:sway,    nodID=[n1], order=0)                                          
-initialstate    = setdof!(initialstate,[-5.0];  field=:yaw,     nodID=[n1], order=0)                                          
+@setdof!(initialstate,[2.0];   field=:surge,   nodID=[n1], order=0)                                          
+@setdof!(initialstate,[1.0];   field=:sway,    nodID=[n1], order=0)                                          
+@setdof!(initialstate,[-5.0];  field=:yaw,     nodID=[n1], order=0)                                          
 T               = 0.1 *(1:250)
 state           = solve(SweepX{2};  initialstate,time= T,verbose=false);
 surge   = [s.X[1][1] for s∈state]

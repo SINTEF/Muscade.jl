@@ -9,6 +9,7 @@ module Muscade
     using MacroTools: postwalk,gensym_ids,rmlines,unblock 
     using Base.Cartesian
     using GLMakie
+    using Base.Threads
 
     include("Debug.jl")
     public @dbg,stackstring,scoop
@@ -74,6 +75,8 @@ module Muscade
     include("Solve.jl")
     export solve
 
+    include("Multithreading.jl")
+
     include("SparseTools.jl")
     
     include("FiniteDifferences.jl")
@@ -81,11 +84,11 @@ module Muscade
     include("SweepX.jl")
     export SweepX
 
-    include("SweepXA.jl")
-    export SweepXA
-
     include("DirectXUA.jl")
     export DirectXUA
+
+    include("SweepXA.jl")
+    export SweepXA,Sweep
 
     include("EigX.jl")
     export EigX,increment
@@ -104,7 +107,7 @@ module Muscade
     public SpyAxis
 
     include("Output.jl")
-    export setdof!,getdof,getresult,findlastassigned
+    export @setdof!,getdof,getresult,findlastassigned
 
     include("SelfDraw.jl")
     export draw!,request2draw
