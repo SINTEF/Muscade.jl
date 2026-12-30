@@ -557,6 +557,7 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
     maxiter::ℤ=50,
     maxΔλ::ℝ=1e-5,maxΔx::ℝ=1e-5,maxΔu::ℝ=1e-5,maxΔa::ℝ=1e-5,
     saveiter::𝔹=false,
+    setderivatives::𝔹=true,
     wanted::Wanted=Wanted{1,OX+1,OU+1,IA}(:all,:all)) where{OX,OU,IA,AR<:AbstractRange{𝕣},STATE<:State}
 
     #  Mostly constants
@@ -595,7 +596,7 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
     end
     # Trajectory primer: the user provides values only; compute the matching
     # time derivatives so the primer is kinematically consistent.
-    if !(eltype(primerstate) <: Muscade.State)
+    if (!(eltype(primerstate) <: Muscade.State) && (setderivatives))
         setprimerderivatives!(state,Δt,nstep)
     end
 

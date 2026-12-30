@@ -4,13 +4,8 @@ using Test
 using Muscade
 include("SomeElements.jl")
 
-# Δt              = 0.01
-# t               = Δt:Δt:1000*Δt
 Δt              = 0.1
 t               = Δt:Δt:100*Δt
-# Δt              = 1.
-# t               = Δt:Δt:10*Δt
-
 n               = length(t)
 
 ### Target
@@ -65,13 +60,12 @@ xwrong         = getdof(statewrong;field=:tx1,nodID=[node])
 # scatter!(axeX,t[1:2:end],xtarget[1,1:2:end],color=:red)
 # display(fig)
 
-@testset "basic dynamic solve" begin
+@testset "basic DirectXUA201 correctness" begin
     @test  A ≈ [log10(0.4)-log10(0.6)] rtol= 1e-2
     @test  xfitted≈xtarget rtol= 1e-3
 end
 
 ### Primer trajectory obtained by a quasi-static preconditioning
-
 traj_qs = Vector{Muscade.State}(undef,length(t))
 intermediateState = nothing
 let primer = initialstate
@@ -97,21 +91,25 @@ let primer = initialstate
     end
 end
 
-statetraj_qs = solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,catcherror=true,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
+statetraj_qs = solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,catcherror=true,setderivatives=true,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
 A_qs              = getdof(statetraj_qs[1][1];class=:A,field=:ΞC,nodID=[node])
 xfittedtraj_qs        = getdof(statetraj_qs[1];field=:tx1,nodID=[node])
 xtraj_qs        = getdof(traj_qs;field=:tx1,nodID=[node])
 
 
-@testset "solve with initial primer" begin
+@testset "solving with initial quasi-static primer" begin
     @test  A_qs ≈ [log10(0.4)-log10(0.6)] rtol= 1e-2
     @test  xfittedtraj_qs≈xtarget rtol= 1e-3
     @test  xfittedtraj_qs≈xfitted rtol= 1e-10
     @test  statetraj_qs[1][1].A === statetraj_qs[1][2].A 
 end
 
-### setprimerderivatives! in isolation, on a trajectory with known derivatives
+@testset "solve with no preset derivatives" begin
+    maxiter = 20
+    @test_throws Muscade.MuscadeException solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,saveiter=true,catcherror=false,setderivatives=false,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
+end
 
+### setprimerderivatives! in isolation, on a trajectory with known derivatives
 @testset "setprimerderivatives! correctness" begin
     ω           = 2.
     trajsin     = Vector{Muscade.State}(undef,n)
@@ -147,7 +145,6 @@ end
 end
 
 ### Error case: short trajectory with OX>0
-
 @testset "short trajectory errors" begin
     tshort       = Δt:Δt:5*Δt
     trajshort    = [Muscade.State{1,3,1}(model,initialstate2.dis;time=ti) for ti ∈ tshort]
