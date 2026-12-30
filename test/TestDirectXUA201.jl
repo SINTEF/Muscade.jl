@@ -4,12 +4,9 @@ using Test
 using Muscade
 include("SomeElements.jl")
 
-# Δt              = 0.01
-# t               = Δt:Δt:1000*Δt
 Δt              = 0.1
 t               = Δt:Δt:100*Δt
-# Δt              = 1.
-# t               = Δt:Δt:10*Δt
+n               = length(t)
 
 ### Target
 
@@ -64,51 +61,100 @@ xwrong         = getdof(statewrong;field=:tx1,nodID=[node])
 # scatter!(axeX,t[1:2:end],xtarget[1,1:2:end],color=:red)
 # display(fig)
 
-@testset "Retrieve Adof" begin
+@testset "basic DirectXUA201 correctness" begin
     @test  A ≈ [log10(0.4)-log10(0.6)] rtol= 1e-2
     @test  xfitted≈xtarget rtol= 1e-3
 end
 
-### Trajectory
-
-traj = Vector{Muscade.State}(undef,length(t))
+### Primer trajectory obtained by a quasi-static preconditioning: for each timestep, a static DirectXUA is performed and the converged state is implemented in a primer trajectory that will feed a dynamic DirectXUA as an initial guess
+traj_qs = Vector{Muscade.State}(undef,length(t))
 intermediateState = nothing
 let primer = initialstate
     for (it,ti) in enumerate(t)
-        # # Solve X
-        # itermax = 10
-        # local stateX = solve(DirectXUA{0,0,0};
-        #     initialstate=[primer],
-        #     time=[ti:eps():ti+eps()],
-        #     verbose=false,
-        #     maxiter=itermax,
-        #     maxΔx=1e-5,
-        #     maxΔu=1e-5,
-        #     maxΔa=Inf,
-        #     maxΔλ=Inf,
-        #     saveiter=true,
-        # )
+        # Solve X
+        itermax = 10
+        local stateX = solve(DirectXUA{0,0,0};
+            primerstate=[primer],
+            time=[ti:eps():ti+eps()],
+            verbose=false,
+            maxiter=itermax,
+            maxΔx=1e-5,
+            maxΔu=1e-5,
+            maxΔa=Inf,
+            maxΔλ=Inf,
+            saveiter=true,
+        )
         
-        # local laststepX = findlastassigned(stateX)
-        # traj[it] = stateX[laststepX][1][end]
-        # global intermediateState = stateX[laststepX][1][end]
-        # primer = intermediateState
-        
-        traj[it] = initialstate
+        local laststepX = findlastassigned(stateX)
+        traj_qs[it] = stateX[laststepX][1][end]
+        global intermediateState = stateX[laststepX][1][end]
+        primer = intermediateState
     end
 end
 
-statetraj = solve(DirectXUA{2,0,1};  primerstate=[traj],time= [t],verbose=false,catcherror=true,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
-A              = getdof(statetraj[1][1];class=:A,field=:ΞC,nodID=[node])
-xfittedtraj        = getdof(statetraj[1];field=:tx1,nodID=[node])
-xtraj        = getdof(traj;field=:tx1,nodID=[node])
+statetraj_qs = solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,catcherror=true,setderiv=true,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
+A_qs              = getdof(statetraj_qs[1][1];class=:A,field=:ΞC,nodID=[node])
+xfittedtraj_qs        = getdof(statetraj_qs[1];field=:tx1,nodID=[node])
+xtraj_qs        = getdof(traj_qs;field=:tx1,nodID=[node])
 
 
-@testset "Initial full trajectory" begin
-    @test  A ≈ [log10(0.4)-log10(0.6)] rtol= 1e-2
-    @test  xfittedtraj≈xtarget rtol= 1e-3
-    @test  xfittedtraj≈xfitted rtol= 1e-10
-    @test  statetraj[1][1].A === statetraj[1][2].A 
+@testset "solving with initial quasi-static primer" begin
+    @test  A_qs ≈ [log10(0.4)-log10(0.6)] rtol= 1e-2
+    @test  xfittedtraj_qs≈xtarget rtol= 1e-3
+    @test  xfittedtraj_qs≈xfitted rtol= 1e-10
+    @test  statetraj_qs[1][1].A === statetraj_qs[1][2].A 
+end
+
+### Checking that solving with a primer trajectory with zero-valued derivatives can't converge so well
+@testset "solve with no preset derivatives" begin
+    maxiter = 20
+    @test_throws Muscade.MuscadeException solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,saveiter=true,catcherror=false,setderiv=false,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
+end
+
+### setprimerderivatives! in isolation, on a trajectory with known derivatives
+@testset "setprimerderivatives! correctness" begin
+    ω           = 2.
+    trajsin     = Vector{Muscade.State}(undef,n)
+    for (it,ti) ∈ enumerate(t)
+        s           = Muscade.State{1,3,1}(model,initialstate.dis;time=ti)
+        trajsin[it] = @setdof!(s,[sin(ω*ti)];field=:tx1,nodID=[node],order=0)
+    end
+    # plant garbage in the derivative slots: must be overwritten
+    for (it,s) ∈ enumerate(trajsin)
+        trajsin[it] = @setdof!(s,[99.];field=:tx1,nodID=[node],order=1)
+        trajsin[it] = @setdof!(s,[99.];field=:tx1,nodID=[node],order=2)
+    end
+
+    Muscade.setprimerderivatives!([trajsin],[Δt],[n])   # wrap as Vector{Vector{State}}
+
+    for it ∈ 1:n
+        x′ᵢ = getdof(trajsin[it];field=:tx1,nodID=[node],order=1)[1]
+        x″ᵢ = getdof(trajsin[it];field=:tx1,nodID=[node],order=2)[1]
+        @test x′ᵢ != 99.
+        @test x″ᵢ != 99.
+        # same kernels and scaling as the assembler
+        vFD = sum(fd.w * getdof(trajsin[it+fd.Δs];field=:tx1,nodID=[node],order=0)[1]
+          for fd ∈ Muscade.finitediff(1,n,it)) / Δt
+        aFD = sum(fd.w * getdof(trajsin[it+fd.Δs];field=:tx1,nodID=[node],order=0)[1]
+                for fd ∈ Muscade.finitediff(2,n,it)) / Δt^2
+        @test x′ᵢ ≈ vFD rtol=1e-12
+        @test x″ᵢ ≈ aFD rtol=1e-12
+        if 1 < it < n                       # analytic sanity check, interior steps
+            @test x′ᵢ ≈ ω*cos(ω*t[it]) atol=0.02     # FD error O(Δt²)=2e-3 per unit ω... generous
+            @test x″ᵢ ≈ -ω^2*sin(ω*t[it]) rtol=5e-2
+        end
+    end
+end
+
+### Error case: short trajectory (timesteps < 6) with OX>0
+@testset "short trajectory errors" begin
+    tshort       = Δt:Δt:5*Δt
+    trajshort    = [Muscade.State{1,3,1}(model,initialstate2.dis;time=ti) for ti ∈ tshort]
+    @test_throws Muscade.MuscadeException solve(
+        DirectXUA{2,0,1};
+        primerstate=[trajshort], time=[tshort],
+        verbose=false, catcherror=false, maxiter=5
+    )
 end
 
 end
