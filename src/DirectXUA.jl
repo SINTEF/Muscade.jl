@@ -524,7 +524,7 @@ The solver does not yet support interior point methods.
                       If provided with (1), the i-th initial guess is constructed internally by replicating the i-th input `State` for each
                       timestep of the i-th timerange (see `time`). Being constant in time, its time derivatives are correctly zero.
                       If provided with (2), the i-th initial guess is the input `Vector{State}`, if the length corresponds to the i-th
-                      timerange (see `time`). Only the values `X[1]` and `U[1]` are used: the time derivatives of the primer are
+                      timerange (see `time`). Only the values `X[1]` and `U[1]` are used: in case the boolean `setderivatives` is true, the time derivatives of the primer are
                       computed internally by finite differences over the trajectory (which requires at least 6 steps per experiment).
                       By convention the Adofs for building this primer are taken from the first experiment, first state.
 - `time`              an `AbstractVector` (of same length as `primerstate`) of `AbstractRange` 
@@ -537,6 +537,7 @@ The solver does not yet support interior point methods.
 - `saveiter=false`    set to true so that the output `state` contains the states 
                       at each Newton-Raphson iteration (for debugging 
                       non-convergence). 
+- `setderiv=true`     if true, recompute the derivatives of the initial primer trajectory with finite differences. Else, let the derivatives be the one inputed with the initial primer. 
 Setting the following flags to `true` will improve the sparsity of the system. But setting
 a flag to `true` when the condition isn't met causes the Hessian to be wrong, which is detrimental for convergence.                      
 - `Xwhite=false`      `true` if response measurement error is a white noise process.
@@ -557,7 +558,7 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
     maxiter::ℤ=50,
     maxΔλ::ℝ=1e-5,maxΔx::ℝ=1e-5,maxΔu::ℝ=1e-5,maxΔa::ℝ=1e-5,
     saveiter::𝔹=false,
-    setderivatives::𝔹=true,
+    setderiv::𝔹=true,
     wanted::Wanted=Wanted{1,OX+1,OU+1,IA}(:all,:all)) where{OX,OU,IA,AR<:AbstractRange{𝕣},STATE<:State}
 
     #  Mostly constants
@@ -596,7 +597,7 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
     end
     # Trajectory primer: the user provides values only; compute the matching
     # time derivatives so the primer is kinematically consistent.
-    if (!(eltype(primerstate) <: Muscade.State) && (setderivatives))
+    if (!(eltype(primerstate) <: Muscade.State) && (setderiv))
         setprimerderivatives!(state,Δt,nstep)
     end
 

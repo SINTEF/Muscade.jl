@@ -65,7 +65,7 @@ xwrong         = getdof(statewrong;field=:tx1,nodID=[node])
     @test  xfitted≈xtarget rtol= 1e-3
 end
 
-### Primer trajectory obtained by a quasi-static preconditioning
+### Primer trajectory obtained by a quasi-static preconditioning: for each timestep, a static DirectXUA is performed and the converged state is implemented in a primer trajectory that will feed a dynamic DirectXUA as an initial guess
 traj_qs = Vector{Muscade.State}(undef,length(t))
 intermediateState = nothing
 let primer = initialstate
@@ -91,7 +91,7 @@ let primer = initialstate
     end
 end
 
-statetraj_qs = solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,catcherror=true,setderivatives=true,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
+statetraj_qs = solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,catcherror=true,setderiv=true,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
 A_qs              = getdof(statetraj_qs[1][1];class=:A,field=:ΞC,nodID=[node])
 xfittedtraj_qs        = getdof(statetraj_qs[1];field=:tx1,nodID=[node])
 xtraj_qs        = getdof(traj_qs;field=:tx1,nodID=[node])
@@ -104,9 +104,10 @@ xtraj_qs        = getdof(traj_qs;field=:tx1,nodID=[node])
     @test  statetraj_qs[1][1].A === statetraj_qs[1][2].A 
 end
 
+### Checking that solving with a primer trajectory with zero-valued derivatives can't converge so well
 @testset "solve with no preset derivatives" begin
     maxiter = 20
-    @test_throws Muscade.MuscadeException solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,saveiter=true,catcherror=false,setderivatives=false,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
+    @test_throws Muscade.MuscadeException solve(DirectXUA{2,0,1};  primerstate=[traj_qs],time= [t],verbose=false,saveiter=true,catcherror=false,setderiv=false,maxiter=20,maxΔa=1e-5,maxΔx=1e-5,maxΔu=1e-5,maxΔλ=Muscade.∞)
 end
 
 ### setprimerderivatives! in isolation, on a trajectory with known derivatives
@@ -144,7 +145,7 @@ end
     end
 end
 
-### Error case: short trajectory with OX>0
+### Error case: short trajectory (timesteps < 6) with OX>0
 @testset "short trajectory errors" begin
     tshort       = Δt:Δt:5*Δt
     trajshort    = [Muscade.State{1,3,1}(model,initialstate2.dis;time=ti) for ti ∈ tshort]
