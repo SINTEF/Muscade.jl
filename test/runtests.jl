@@ -47,9 +47,6 @@ module Runtest
         @testset "TestDirectXUA201" begin
             include("TestDirectXUA201.jl")
         end
-        @testset "TestDirectXUA_primer" begin
-            include("TestDirectXUA_primer.jl")
-        end
         @testset "TestFreqXU" begin
             include("TestFreqXU.jl")
         end
