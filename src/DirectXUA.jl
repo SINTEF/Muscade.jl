@@ -294,6 +294,7 @@ end
 
 ## Assembly of bigsparse for all time steps at once
 function makepattern(NDA,nstep,out) 
+    ℓλxu = length(λxu) # 3
     # Looking at all steps, class, order of fdiff and Δstep, for rows and columns: which blocks are actualy nz?
     # return a sparse matrix of sparse matrices
     maxblock = 1 + sum(nstep)*90  
@@ -301,7 +302,7 @@ function makepattern(NDA,nstep,out)
     βblk     = 𝕫1(undef,maxblock)
     nz       = Vector{Sparse𝕣2}(undef,maxblock)
     nblock   = 0
-    cumblk   = 0
+    cumstep   = 0
     for iexp = 1:length(nstep)
         for istep = 1:nstep[iexp]
             for     α∈λxu 
@@ -313,8 +314,8 @@ function makepattern(NDA,nstep,out)
                                 for     iα ∈ finitediff(αder-1,nstep[iexp],istep)
                                     for iβ ∈ finitediff(βder-1,nstep[iexp],istep)
                                         nblock += 1   
-                                        αblk[nblock]=cumblk+3*(istep+iα.Δs-1)+α
-                                        βblk[nblock]=cumblk+3*(istep+iβ.Δs-1)+β
+                                        αblk[nblock]=ℓλxu*(cumstep+istep+iα.Δs-1)+α
+                                        βblk[nblock]=ℓλxu*(cumstep+istep+iβ.Δs-1)+β
                                         nz[  nblock]=Lαβ[1,1]  
                                     end
                                 end
@@ -324,16 +325,16 @@ function makepattern(NDA,nstep,out)
                 end
             end
         end
-        cumblk += 3*nstep[iexp]
+        cumstep += nstep[iexp]
     end   
 
     if NDA==1
-        Ablk = 3*sum(nstep)+1
+        Ablk = ℓλxu*sum(nstep)+1
         nblock +=1
         αblk[nblock] = Ablk                      
         βblk[nblock] = Ablk                    
         nz[  nblock] = out.L2[ind.A,ind.A][1,1]
-        cumblk = 0
+        cumstep = 0
         for iexp     = 1:length(nstep)
             for istep = 1:nstep[iexp]
                 for α∈λxu 
@@ -343,16 +344,16 @@ function makepattern(NDA,nstep,out)
                     if size(Laα,1)>0 && isassigned(Laα,1)
                         nblock += 1
                         αblk[nblock] = Ablk                
-                        βblk[nblock] = cumblk+3*(istep-1)+α          
+                        βblk[nblock] = ℓλxu*(cumstep+istep-1)+α          
                         nz[  nblock] = out.L2[ind.A,α][1,1]
                         nblock += 1
-                        αblk[nblock] = cumblk+3*(istep-1)+α            
+                        αblk[nblock] = ℓλxu*(cumstep+istep-1)+α            
                         βblk[nblock] = Ablk                  
                         nz[  nblock] = out.L2[α,ind.A][1,1]  
                     end
                 end
             end
-            cumblk += 3*nstep[iexp]
+            cumstep += nstep[iexp]
         end
     end
     u    = unique(i->(αblk[i],βblk[i]),1:nblock)
@@ -369,9 +370,10 @@ function preparebig(NDA,nstep,out)
 end
 struct assemblebig!{mission} end
 function assemblebig!{mission}(Lvv,Lv,Lvvasm,Lvasm,asm,model,dis,out::AssemblyDirect{NDΛ,NDX,NDU,NDA},state,nstep,Δt,SP,dbg) where{mission,NDΛ,NDX,NDU,NDA}
+    ℓλxu = length(λxu) # 3
     zero!(Lvv)
     zero!(Lv )
-    cumblk = 0
+    cumstep = 0
     if NDA==1
         Ablk = 3sum(nstep)+1  
         assembleA!{mission}(out,asm,dis,model,state[1][1],(;dbg...,asm=:assemblebig!)) 
@@ -390,7 +392,7 @@ function assemblebig!{mission}(Lvv,Lv,Lvvasm,Lvasm,asm,model,dis,out::AssemblyDi
                     if isassigned(Lβ,βder)
                         s    = Δt[iexp]^(1-βder)
                         for iβ ∈ finitediff(βder-1,nstep[iexp],istep)  # TODO transpose or not? Potential BUG to be revealed when cost on time derivative of X or U
-                            βblk = β==ind.A ? Ablk : cumblk+3*(istep+iβ.Δs-1)+β
+                            βblk = β==ind.A ? Ablk : ℓλxu*(cumstep+istep+iβ.Δs-1)+β
                             addin!(Lvasm,Lv ,Lβ[βder],βblk,iβ.w*s) 
                         end
                     end
@@ -402,27 +404,28 @@ function assemblebig!{mission}(Lvv,Lv,Lvvasm,Lvasm,asm,model,dis,out::AssemblyDi
                     if isassigned(Lαβ,αder,βder)
                         s    = Δt[iexp]^(2-αder-βder)
                         for iα∈finitediff(αder-1,nstep[iexp],istep), iβ∈finitediff(βder-1,nstep[iexp],istep) # No transposition here, that's thoroughly checked against decay.
-                            αblk = α==ind.A ? Ablk : cumblk+3*(istep+iα.Δs-1)+α
-                            βblk = β==ind.A ? Ablk : cumblk+3*(istep+iβ.Δs-1)+β
+                            αblk = α==ind.A ? Ablk : ℓλxu*(cumstep+istep+iα.Δs-1)+α
+                            βblk = β==ind.A ? Ablk : ℓλxu*(cumstep+istep+iβ.Δs-1)+β
                             addin!(Lvvasm,Lvv,Lαβ[αder,βder],αblk,βblk,iα.w*iβ.w*s) 
                         end
                     end
                 end
             end
         end 
-        cumblk += 3*nstep[iexp] 
+        cumstep += nstep[iexp] 
     end 
 end
 function decrementbig!(state,nΔ,Lvasm,dofgr,Δv,nder,Δt,nstep) 
+    ℓλxu                     = length(λxu) # 3
     nΔ                      .= 0.
-    cumblk                   = 0
+    cumstep                  = 0
     for iexp                 = 1:length(nstep)
         for istep            = 1:nstep[iexp]    
             for β            ∈ λxu
                 for βder     = 1:nder[β]
                     s        = Δt[iexp]^(1-βder)
                     for iβ   ∈ finitediff(βder-1,nstep[iexp],istep)
-                        βblk = cumblk+3*(istep+iβ.Δs-1)+β   
+                        βblk = ℓλxu*(cumstep+istep+iβ.Δs-1)+β   
                         Δβ   = disblock(Lvasm,Δv,βblk)
                         decrement!(state[iexp][istep],βder,Δβ.*iβ.w*s,dofgr[β])
                         if βder==1 
@@ -432,10 +435,10 @@ function decrementbig!(state,nΔ,Lvasm,dofgr,Δv,nder,Δt,nstep)
                 end
             end
         end
-        cumblk += 3*nstep[iexp]
+        cumstep += nstep[iexp]
     end    
     if nder[4]==1 # NDA==1
-        Δa                = disblock(Lvasm,Δv,3*sum(nstep)+1)
+        Δa                = disblock(Lvasm,Δv,ℓλxu*sum(nstep)+1)
         nΔ[ind.A]         = norm(Δa,∞)
         decrement!(state[1][1],1,Δa,dofgr[ind.A]) # all states share same A, so decrement only once
     end
@@ -485,6 +488,7 @@ The solver does not yet support interior point methods.
 - `saveiter=false`    set to true so that the output `state` contains the states 
                       at each Newton-Raphson iteration (for debugging 
                       non-convergence). 
+- `droptol=1e-20`     Take almost-zero terms out of the sparse computations.                      
 Setting the following flags to `true` will improve the sparsity of the system. But setting
 a flag to `true` when the condition isn't met causes the Hessian to be wrong, which is detrimental for convergence.                      
 - `Xwhite=false`      `true` if response measurement error is a white noise process.
@@ -505,6 +509,7 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
     maxiter::ℤ=50,
     maxΔλ::ℝ=1e-5,maxΔx::ℝ=1e-5,maxΔu::ℝ=1e-5,maxΔa::ℝ=1e-5,
     saveiter::𝔹=false,
+    droptol::ℝ=1e-20,
     wanted::Wanted=Wanted{1,OX+1,OU+1,IA}(:all,:all)) where{OX,OU,IA,AR<:AbstractRange{𝕣}}
 
     #  Mostly constants
@@ -561,7 +566,7 @@ function solve(::Type{DirectXUA{OX,OU,IA}},pstate,verbose::𝕓,dbg;
         verbose && @printf("        Assembling")
         SP = (γ=γ,iter=iter)
         assemblebig!{:matrices}(Lvv,Lv,Lvvasm,Lvasm,asm,model,dis,out,state,nstep,Δt,SP,(;dbg...,solver=:DirectXUA,iter=iter))
-        sparser!(cLvv,Lvv,1e-20) # TODO user defined parameter
+        sparser!(cLvv,Lvv,droptol) 
         verbose && @printf(", solving")
         try 
             LU = lu(cLvv) 

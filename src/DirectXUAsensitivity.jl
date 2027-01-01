@@ -31,13 +31,14 @@ end
 function makesensitivitypattern(nstep,out) 
     # Looking at all steps, class, order of fdiff and Δstep, for rows and columns: which blocks are actualy nz?
     # return a sparse matrix of sparse matrices
+    ℓλxu = length(λxu) # 3
     maxblock = 1 + sum(nstep)*90  
     αblk     = 𝕫1(undef,maxblock)
     βblk     = 𝕫1(undef,maxblock)
     nz       = Vector{Sparse𝕣2}(undef,maxblock)
 
     nblock   = 0
-    cumblk   = 0
+    cumstep   = 0
     for iexp = 1:length(nstep)
         for istep = 1:nstep[iexp]
             for     α∈λxu 
@@ -49,18 +50,18 @@ function makesensitivitypattern(nstep,out)
                                 for     iα ∈ finitediff(αder-1,nstep[iexp],istep)
                                     for iβ ∈ finitediff(βder-1,nstep[iexp],istep)
                                         nblock += 1   
-                                        αblk[nblock]=cumblk+3*(istep+iα.Δs-1)+α
-                                        βblk[nblock]=cumblk+3*(istep+iβ.Δs-1)+β
+                                        αblk[nblock]=ℓλxu*(cumstep+istep+iα.Δs-1)+α
+                                        βblk[nblock]=ℓλxu*(cumstep+istep+iβ.Δs-1)+β
                                         nz[  nblock]=Lαβ[1,1] 
         end end end end end end end end                                    
-        cumblk += 3*nstep[iexp]
+        cumstep += nstep[iexp]
     end   
     u           = unique(i->(αblk[i],βblk[i]),1:nblock)
     Lvv_pattern = sparse(αblk[u],βblk[u],nz[u]) 
 
 
     nblock = 0
-    cumblk = 0
+    cumstep = 0
     for iexp = 1:length(nstep)
         for istep = 1:nstep[iexp]
             for α∈λxu 
@@ -69,13 +70,13 @@ function makesensitivitypattern(nstep,out)
                 Lαa = out.L2[α],ind.A
                 if size(Lαa,1)>0 && isassigned(Lαa,1)
                     nblock += 1
-                    αblk[nblock] = cumblk+3*(istep-1)+α            
+                    αblk[nblock] = ℓλxu*(cumstep+istep-1)+α            
                     βblk[nblock] = 1                  
                     nz[  nblock] = out.L2[α,ind.A][1,1]  
                 end
             end
         end
-        cumblk += 3*nstep[iexp]
+        cumstep += nstep[iexp]
     end
     u    = unique(i->(αblk[i],βblk[i]),1:nblock)
     Lva_pattern = sparse(αblk[u],βblk[u],nz[u])
@@ -90,10 +91,11 @@ function preparesensitivitybig(nstep,out)
     return Lvv,Lva,Laa,Lvvasm,Lvaasm,Lvdis,Ladis,        Lvv_pattern,Lva_pattern
 end
 function assemblesensitivitybig!(Lvv,Lva,Laa,Lvvasm,Lvaasm,asm,model,dis,out::AssemblyDirect{NDΛ,NDX,NDU,1},state,nstep,Δt,SP,dbg) where{mission,NDΛ,NDX,NDU}
+    ℓλxu = length(λxu) # 3
     zero!(Lvv)
     zero!(Lva)   
     zero!(Laa)   
-    cumblk = 0
+    cumstep = 0
     assembleA!{:matrices}(out,asm,dis,model,state[1][1],(;dbg...,asm=:assemblebig!)) 
     Laa .= out.L2[ind.A,ind.A][1,1]
 
@@ -108,10 +110,8 @@ function assemblesensitivitybig!(Lvv,Lva,Laa,Lvvasm,Lvaasm,asm,model,dis,out::As
                     if isassigned(Lαa,αder,1)
                         s    = Δt[iexp]^(1-αder)
                         for iα ∈ finitediff(αder-1,nstep[iexp],istep)  
-                            αblk = 3*(cumblk+istep+iα.Δs-1)+α
-                        #    @dbg :lva iexp istep cumblk α αder iα.Δs αblk length(Lvaasm[αblk,1]) nnz(Lαa[αder,1]) 
+                            αblk = ℓλxu*(cumstep+istep+iα.Δs-1)+α
                             addin!(Lvaasm,Lva ,Lαa[αder,1],αblk,1,iα.w*s) 
-                            #      asm    big  blk         ibr  ibc fac
                         end
                     end
                 end
@@ -122,15 +122,15 @@ function assemblesensitivitybig!(Lvv,Lva,Laa,Lvvasm,Lvaasm,asm,model,dis,out::As
                     if isassigned(Lαβ,αder,βder)
                         s    = Δt[iexp]^(2-αder-βder)
                         for iα∈finitediff(αder-1,nstep[iexp],istep), iβ∈finitediff(βder-1,nstep[iexp],istep) # No transposition here, that's thoroughly checked against decay.
-                            αblk =  3*(cumblk+istep+iα.Δs-1)+α
-                            βblk =  3*(cumblk+istep+iβ.Δs-1)+β
+                            αblk =  ℓλxu*(cumstep+istep+iα.Δs-1)+α
+                            βblk =  ℓλxu*(cumstep+istep+iβ.Δs-1)+β
                             addin!(Lvvasm,Lvv,Lαβ[αder,βder],αblk,βblk,iα.w*iβ.w*s) 
                         end
                     end
                 end
             end
         end 
-        cumblk += nstep[iexp] 
+        cumstep += nstep[iexp] 
     end 
 end
 
@@ -169,11 +169,24 @@ end
 
  =#
 
-# struct DirectXUAsensitivity{OX,OU} <: AbstractSolver end 
-# function solve(::Type{DirectXUAsensitivity{OX,OU}},pout,verbose::𝕓,dbg;
-#     linearisationstate,wanted::Wanted=Wanted{1,OX+1,OU+1,1}(:all,:all)) where{OX,OU}
-#     #nder  = (1,OX+1,OU+1,1)
-#     Lvv,Lav,Laa,Lvdis,Ladis = assemblebigblocks(linearisationstate,wanted,(;dbg...,solver=:DirectXUAsensitivity))
+struct DirectXUAsensitivity{OX,OU} <: AbstractSolver end 
+function solve(::Type{DirectXUAsensitivity{OX,OU}},pout,verbose::𝕓,dbg;
+    linearisationstate,wanted::Wanted=Wanted{1,OX+1,OU+1,1}(:all,:all),
+    droptol::ℝ=1e-20) where{OX,OU}
+    #nder  = (1,OX+1,OU+1,1)
+    Lvv,Lav,Laa,Lvdis,Ladis = assemblebigblocks(linearisationstate,wanted,(;dbg...,solver=:DirectXUAsensitivity))
 
-#     return
-# end
+    sparser!(Lvv,droptol)
+    sparser!(Lva,droptol)
+    sparser!(Laa,droptol)
+
+    try 
+        LU = lu(cLvv) 
+    catch 
+        verbose && @printf("\n")
+        muscadeerror("Lvv matrix factorization failed");
+    end
+
+
+    return
+end
