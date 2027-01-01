@@ -87,6 +87,9 @@ module Muscade
     include("DirectXUA.jl")
     export DirectXUA
 
+    include("DirectXUAsensitivity.jl")
+#    export DirectXUA
+
     include("SweepXA.jl")
     export SweepXA,Sweep
 

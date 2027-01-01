@@ -117,6 +117,7 @@ function addin!(asm::SparseMatrixCSC{𝕫1,𝕫},out::SparseMatrixCSC{Tv,Ti},blo
     # addin the block
     aigv = asm.nzval[ibv]     
     for ilv ∈ eachindex(aigv)  
+        #@dbg ilv length(aigv) length(out.nzval) length(block.nzval)
         out.nzval[aigv[ilv]] += block.nzval[ilv] * factor
     end
 end

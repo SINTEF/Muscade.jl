@@ -726,7 +726,7 @@ end
 
 List the structuraly non-zero entries of the sparse matrix.    
 """
-function print_nz(S)
+function print_nz(S::SparseMatrixCSC)
     (i,j,v) = findnz(S)
     for ℓ = 1:nnz(S)
         @printf("i=%i3, j=%i3, v=%g\n",i[ℓ],j[ℓ],v[ℓ])
@@ -739,7 +739,7 @@ end
 """
     Muscade.Monitor <: AbstractElement
 
-An element for for monitoring inputs to and outputs from
+An element for monitoring inputs to and outputs from
 another element, during an analysis.     
 
 Instead of adding the element to be monitored directly into the model,
